@@ -106,9 +106,9 @@ Short 256-token tests pass with almost zero VRAM left. Multi-hour coding session
 
 ## Configs
 
-### Recommended `v0.2.30` Native 96K Agentic Config (Zero Docker, 16 GB RAM, 0 Crashes Over 6h 20m)
+### Recommended `v0.2.30` / `v0.2.31` Native 96K Agentic Config (Zero Docker, 16 GB RAM, 0 Crashes Over 6h 20m)
 
-This config replaces the older `v0.2.29` Docker recipe below. Key upgrades verified across a **6h 20m / 245-turn / 477,265-token / 20-vision** headless `opencode` session (**26.25 tok/s median decode, 84.2% GPU cache hit + 12.2% PCIe DMA, 0 crashes, 0 swap spikes**):
+This config replaces the older `v0.2.29` Docker recipe below. Use `v0.2.31` for `terminal/serve/server.py` to get queued picture handling (`#9353`) and `/v1/models` vision capability reporting (`#9522`, `#9378`); the `0.1.79` `gfx803` engine binary from Release `v0.1.0` works unchanged (zero C++/HIP source changes in `engine/` between `v0.2.30` and `v0.2.31`). Key upgrades verified across a **6h 20m / 245-turn / 477,265-token / 20-vision** headless `opencode` session (**26.25 tok/s median decode, 84.2% GPU cache hit + 12.2% PCIe DMA, 0 crashes, 0 swap spikes**):
 
 - **`--resident-experts` + `STRATA_PIN_GUARD=0` + `STRATA_RESIDENT_HEADROOM_GIB=1.5`:** skips duplicating GPU-cached experts in RAM (`10.45 GiB` instead of `12.22 GiB`) and routes directly through `hipHostMalloc` hardware DMA (bypassing `STRATA_PIN_GUARD=1`'s paced `cudaHostRegister` path, which crashes on Polaris 40-bit VA).
 - **`--mtp-draft-vocab draft_vocab_en.bin`:** shrinks the `blk.40` draft head from `170.3 MiB` to **`64.9 MiB`** (+105 MiB VRAM freed for expert cache slots).

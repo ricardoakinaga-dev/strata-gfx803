@@ -15,7 +15,7 @@ All figures below are medians of 3 fresh starts on the current patch (unless mar
 
 **Linux only (no Windows support).** **Tested on AMD Radeon RX 580 8 GB (`gfx803`)**; other 8 GB Polaris cards (RX 480 / 570 8 GB / 590) share `gfx803`, while **4 GB cards (RX 470 / 570 4 GB) are untested and likely too small for Qwen 4 35B**.
 
-You do not need Docker, a system ROCm install, or Ubuntu 26.04. Release `v0.1.0` bundles **Strata `v0.2.30` (`engine 0.1.79`)**, `strata-vision`, `draft_vocab_en.bin`, the **332 MB** `gfx803` ROCm runtime, and a **7.6 MB** bundled `ld-linux` + C/C++ runtime (`lib/sys/`), verified with **zero host library dependencies** (`--inhibit-cache`) so one archive works across Ubuntu 22.04 / 24.04 / 26.04, Linux Mint, Debian 12, Fedora, and Arch.
+You do not need Docker, a system ROCm install, or Ubuntu 26.04. Release `v0.1.0` bundles **Strata `v0.2.30` / `v0.2.31` (`engine 0.1.79`)**, `strata-vision`, `draft_vocab_en.bin`, the **332 MB** `gfx803` ROCm runtime, and a **7.6 MB** bundled `ld-linux` + C/C++ runtime (`lib/sys/`), verified with **zero host library dependencies** (`--inhibit-cache`) so one archive works across Ubuntu 22.04 / 24.04 / 26.04, Linux Mint, Debian 12, Fedora, and Arch. (Strata `v0.2.31` made zero C++/HIP source changes in `engine/` and keeps `0.1.79` on NVIDIA, AMD, Intel, and Mac, so this `0.1.79` binary works directly with `v0.2.31` tools and server.)
 
 ### Requirements
 
@@ -36,8 +36,8 @@ tar -xzf strata-v0.2.30-gfx803-linux-x86_64.tar.gz
 cd strata-v0.2.30-gfx803-linux-x86_64
 ./run-strata.sh --help
 
-# 2. Fetch Strata v0.2.30 Python helper scripts (pack + MTP prep + OpenAI server)
-git clone --depth 1 --branch v0.2.30 https://github.com/Niko1221/Strata.git strata-tools
+# 2. Fetch Strata v0.2.31 Python helper scripts (pack + MTP prep + OpenAI server)
+git clone --depth 1 --branch v0.2.31 https://github.com/Niko1221/Strata.git strata-tools
 
 # 3. Download ISTA DASLab GSQ-RCO IQ3_S (16.61 GB) + Q8_0 n-gram table (21.76 GB)
 mkdir -p models q4
@@ -74,7 +74,9 @@ STRATA_RESIDENT_HEADROOM_GIB=1.5 STRATA_WATCHDOG_S=180 \
 
 For OpenAI / Anthropic server mode (`terminal/serve/server.py`) with tool calling and elastic CPU vision (`./run-strata-vision.sh`), see [docs/SERVE.md](docs/SERVE.md).
 
-## What is new in Strata `v0.2.30` (engine `0.1.79`, Zero Docker + 6h 20m Zero-Crash Run)
+## What is new in Strata `v0.2.30` / `v0.2.31` (engine `0.1.79`, Zero Docker + 6h 20m Zero-Crash Run)
+
+- **Strata `v0.2.31` verified (`53f58154dc32`, 2026-12-14):** zero C++/HIP source files changed in `engine/` between `v0.2.30` and `v0.2.31` (only `engine/CMakeLists.txt` version bump; upstream `v0.2.31` itself ships `0.1.79` across NVIDIA, AMD, Intel, and Mac). `patches/strata-v0.2.30-gfx803.patch` applies cleanly to `v0.2.31` with 0 fuzz, and cloning `--branch v0.2.31` for `strata-tools` adds `server.py`'s queued picture handling (`#9353`) and `/v1/models` vision reporting (`#9522`, `#9378`) alongside the new community builds (`UD-Q4_K_M`, SC117 abliterated GSQ-RCO, and UkisAI Swift GSQ-RCO).
 
 - **57 GB Docker -> 332 MB native runtime (123 MB distro-independent `.tar.gz`):** `strata` links against only 12 ROCm `.so` files (321 MB) plus `lib/rocblas/library/gfx803/` (11 MB), plus `lib/sys/` (7.6 MB bundled `ld-linux` + C/C++ libs so it runs on Ubuntu 22.04/24.04/26.04, Mint, Debian 12, Fedora, and Arch with 0 host `.so` leaks). Dropping Docker freed **53.4 GB** on the test desktop. See `scripts/extract-runtime.sh` and `scripts/run-strata.sh`.
 - **Interleaved `0.2.29` vs `0.2.30` A/B (`GSQ-RCO IQ3_S`, 64K, 3 runs each, ABA order):** zero regression, compute speed flat (`code1k` GPU wait `40.445` vs `40.252-40.314 ms/round`; 256/256 token parity on `code1k`, `mtp_prose1k`, and `mtp_code8k`; decode medians `20.65` / `29.21` / `26.32` / `25.15` tok/s on `0.2.30` vs `19.58` / `27.18` / `25.21` / `20.54` on `0.2.29`). See `results/0230-native/SUMMARY.md`.
@@ -229,7 +231,7 @@ Two prefill ideas were tested on `v0.2.29` and closed so the next builder does n
 
 ```sh
 scripts/01-build-rocm-gfx803.sh                          # Docker image with the gfx803 runtime + rocBLAS (hours)
-MODELS=/path/to/models scripts/02-build-strata.sh        # Strata v0.2.29 + the patch, built for gfx803 in that image
+MODELS=/path/to/models scripts/02-build-strata.sh        # Strata v0.2.31 + the patch, built for gfx803 in that image
 # paths below are as seen inside the container: $MODELS is mounted at /models (read-only)
 scripts/03-prepare-model.sh UD-Q2_K_XL /models/Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf
 

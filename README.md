@@ -13,16 +13,16 @@ All figures below are medians of 3 fresh starts on the current patch (unless mar
 
 ## Quick Start (No Docker, Any Modern Linux): Release `v0.1.0` (123 MB)
 
-**Linux only (no Windows support).** **Tested on AMD Radeon RX 580 8 GB (`gfx803`)**; other 8 GB Polaris cards (RX 480 / 570 8 GB / 590) share `gfx803`, while **4 GB cards (RX 470 / 570 4 GB) are untested and likely too small for Qwen 4 35B**.
+**Linux only (no Windows support).** **Tested on AMD Radeon RX 580 8 GB (single GPU) and 2x RX 590 8 GB (dual GPU, community verified by [@Tttp7k](https://x.com/Tttp7k/status/2132567501611602168))**; other 8 GB Polaris cards (RX 480 / 570 8 GB) share `gfx803`, while **4 GB cards (RX 470 / 570 4 GB) are untested and likely too small for Qwen 4 35B**.
 
-You do not need Docker, a system ROCm install, or Ubuntu 26.04. Release `v0.1.0` bundles **Strata `v0.2.30` / `v0.2.31` (`engine 0.1.79`)**, `strata-vision`, `draft_vocab_en.bin`, the **332 MB** `gfx803` ROCm runtime, and a **7.6 MB** bundled `ld-linux` + C/C++ runtime (`lib/sys/`), verified with **zero host library dependencies** (`--inhibit-cache`) so one archive works across Ubuntu 22.04 / 24.04 / 26.04, Linux Mint, Debian 12, Fedora, and Arch. (Strata `v0.2.31` made zero C++/HIP source changes in `engine/` and keeps `0.1.79` on NVIDIA, AMD, Intel, and Mac, so this `0.1.79` binary works directly with `v0.2.31` tools and server.)
+You do not need Docker, a system ROCm install, or Ubuntu 26.04. Release `v0.1.0` bundles **Strata `v0.2.30` / `v0.2.31` (`engine 0.1.79`)**, `strata-vision`, `draft_vocab_en.bin`, the **332 MB** `gfx803` ROCm runtime, and a **7.6 MB** bundled `ld-linux` + C/C++ runtime (`lib/sys/`), verified with **zero host library dependencies** (`--inhibit-cache`) so one archive works across Ubuntu 22.04 / 24.04 / 26.04, Linux Mint, Debian 12, Fedora, Arch, and openSUSE Tumbleweed. (Strata `v0.2.31` made zero C++/HIP source changes in `engine/` and keeps `0.1.79` on NVIDIA, AMD, Intel, and Mac, so this `0.1.79` binary works directly with `v0.2.31` tools and server.)
 
 ### Requirements
 
 | Requirement | Details |
 |---|---|
-| OS | **Linux x86_64 only (no Windows)**; works across Ubuntu 22.04+, Mint, Debian 12+, Fedora, Arch (bundles its own `ld-linux` + glibc/libstdc++) |
-| GPU | **Tested on RX 580 8 GB (`gfx803`).** Other 8 GB Polaris cards share `gfx803`; **4 GB cards are untested and likely too small.** |
+| OS | **Linux x86_64 only (no Windows)**; verified on Ubuntu 26.04 and openSUSE Tumbleweed (kernel 7.3.8), and portable across Ubuntu 22.04+, Mint, Debian 12+, Fedora, Arch (bundles its own `ld-linux` + glibc/libstdc++) |
+| GPU | **Tested on RX 580 8 GB (1x) and RX 590 8 GB (2x, `--layer-split auto`).** Other 8 GB Polaris cards share `gfx803`; **4 GB cards are untested and likely too small.** |
 | Kernel & Driver | Stock Linux `amdgpu` + `kfd` drivers (`/dev/kfd` and `/dev/dri/renderD128` accessible; user in `render` and `video` groups). **No Docker and no system ROCm install needed.** |
 | System RAM | 16 GB minimum (using the `--resident-experts` + `STRATA_PIN_GUARD=0` recipe below); 32 GB+ recommended |
 | Prep & Server Tools | `git`, `python3` (`python3-regex`, `python3-pil`, `huggingface-hub` for download) |
@@ -83,6 +83,21 @@ For OpenAI / Anthropic server mode (`terminal/serve/server.py`) with tool callin
 - **16 GB RAM pinch solved + Polaris hardware DMA unlocked:** combining `--resident-experts` + `STRATA_PIN_GUARD=0` (uses `hipHostMalloc` directly instead of Polaris-crashing `cudaHostRegister`) + `STRATA_RESIDENT_HEADROOM_GIB=1.5` + `--mtp-draft-vocab draft_vocab_en.bin` (cuts MTP draft head from **170.3 MiB to 64.9 MiB**, +105 MiB VRAM) keeps all **10.45 GiB** of non-GPU experts in RAM with **0 SSD reads** and **100% PCIe DMA** (1K prefill up to **122.2 tok/s**, **847 MiB** free VRAM and **1,732 MiB** available RAM in serve, **0 bytes** added to swap when CPU vision wakes up).
 - **`--kv-resident 16384` tested and skipped on Polaris:** runs cleanly (`2,863` GPU slots, `118.1 tok/s` prefill), but Polaris PCIe zero-copy KV reads drop decode to **4.29 tok/s**; keep KV in VRAM (`--kv int8`).
 - **6h 20m continuous agent stress test (native `v0.2.30`, 96K, `blk.40` MTP, elastic CPU vision):** **245 completed turns**, **477,265 generated tokens**, **20 elastic CPU vision cycles** (median `5.7 s` cold start), peak **66,082** prompt tokens, **26.25 tok/s median decode** (`21.80` to `35.70` tok/s), **84.2%** GPU cache hit (+**12.2%** PCIe DMA), **0 crashes, 0 restarts, 0 watchdog timeouts, 0 OOMs** (`1,068 MiB` RAM and `823 MiB` VRAM still free at end).
+
+## Multi-GPU Polaris Verified (`2x RX 590 8 GB`, Community Run by `@Tttp7k`)
+
+Independent community verification ([thread 1/4](https://x.com/Tttp7k/status/2132567501611602168), [2/4](https://x.com/Tttp7k/status/2132567552987689444), [3/4](https://x.com/Tttp7k/status/2132567595991888167), [4/4](https://x.com/Tttp7k/status/2132567640035979483)) ran Release `v0.1.0` directly from the 123 MB universal tarball (zero Docker, zero system ROCm) on **openSUSE Tumbleweed (kernel 7.3.8)** with a budget X99 rig (Xeon E5-2686 v4 18C/36T, Huananzhi X99-TF PCIe 3.0 x16/x16, 64 GB DDR3 ECC, **2x RX 590 8 GB**, `ROCR_VISIBLE_DEVICES=1,0`):
+
+- **Model & flags:** `Qwen4-35B-A3B UD-Q4_K_XL`, 64K context, `int8` KV, MTP + bundled `data/draft_vocab_en.bin`, `--layer-split auto` (split at L23), `--spec 3 --prefill 4096 --vram-reserve-mib 640`.
+- **Python code benchmark (256 tokens, temp 0):**
+  - **1.0K cold:** **38.4 tok/s** decode, **148 tok/s** prefill (6.6 s), 86% MTP acceptance
+  - **9.7K cold:** **38.3 tok/s** decode, **306 tok/s** prefill (31.7 s), 81% MTP acceptance
+  - **9.7K warm:** **37.5 tok/s** decode, **3.4 s** wait, 81% MTP acceptance
+  - **92.8%** GPU expert cache hit; VRAM **7.57 & 6.96 / 8 GiB**.
+- **Dual-Polaris notes:**
+  - Use `--layer-split auto` (cleanly holds 64K + MTP + bundled EN draft vocab across both 8 GB cards).
+  - `--expert-cache-device1` and `--peer-device` gave no gain over 1 GPU on an 18-core CPU.
+  - Skip `--pipeline-windows 2`: no speedup and triggers verify deadlock `#267`.
 
 ## Headline: ISTA GSQ-RCO IQ3_S + built-in MTP on Strata v0.2.29 (24.8 to 28.8 tok/s)
 
@@ -261,6 +276,7 @@ context. Configs, stability rules (free VRAM floor and watchdog), commands and m
 - [Strata](https://github.com/Niko1221/Strata) by Niko1221 and contributors (MIT).
 - gfx803 ROCm runtime and rocBLAS patches: [Schaka/rocm-gfx803](https://github.com/Schaka/rocm-gfx803).
 - OpenAI server `usage()` fix, initial `docs/SERVE.md`, and independent RX 580 `v0.2.29` confirmation (`UD-IQ4_XS` + MTP at `31.5` engine / `26.9` wall tok/s): [@alexinthesky](https://github.com/alexinthesky) (PR #1).
+- Independent dual-Polaris (`2x RX 590 8 GB`) and openSUSE Tumbleweed confirmation on `v0.1.0` (`UD-Q4_K_XL` at `38.4` tok/s decode / `306` tok/s prefill with `--layer-split auto`): [@Tttp7k](https://x.com/Tttp7k/status/2132567501611602168).
 - Model files: [ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) and [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF).
 - Earlier attempt: minkiboo's draft [PR #2765](https://github.com/Niko1221/Strata/pull/2765) ran Strata's Qwen 3.6
   engine on an RX 580 in October 2026 (2K context; streamed expert batches hit GPU memory faults).

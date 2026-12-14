@@ -167,6 +167,14 @@ python3 /path/to/Strata/terminal/serve/server.py \
   --engine strata --config cfg_serve_native.json --host 0.0.0.0 --port 8090
 ```
 
+### Multi-GPU Polaris (`2x RX 590 8 GB` community notes by `@Tttp7k`)
+
+Verified straight from the `v0.1.0` universal tarball on openSUSE Tumbleweed (kernel 7.3.8, X99 PCIe 3.0 x16/x16, 64 GB DDR3 ECC, `ROCR_VISIBLE_DEVICES=1,0`) running `UD-Q4_K_XL` at 64K (`int8` KV, MTP + bundled `draft_vocab_en.bin`):
+
+- Use `--layer-split auto --spec 3 --prefill 4096 --vram-reserve-mib 640` (split at L23, **38.4 tok/s** decode at 1K, **38.3 tok/s** decode and **306 tok/s** prefill at 9.7K, **92.8%** cache hit, VRAM 7.57 & 6.96 / 8 GiB).
+- `--expert-cache-device1` and `--peer-device` gave no gain over 1 GPU on an 18-core CPU.
+- Skip `--pipeline-windows 2`: no speedup and triggers verify deadlock `#267`.
+
 ### Earlier `v0.2.29` Docker 96K agentic config (`GSQ-RCO IQ3_S` + `blk.40` MTP + CPU vision)
 
 This is the exact 96K config (`elastic_idle_s: 30`, `max_tokens: 300`) that ran the Blender wrap-up and the full 2-hour

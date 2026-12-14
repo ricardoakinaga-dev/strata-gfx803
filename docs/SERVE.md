@@ -117,7 +117,7 @@ This config replaces the older `v0.2.29` Docker recipe below. Key upgrades verif
 
 ```json
 {
-  "exe": "/path/to/strata-v0.2.30-gfx803/bin/strata",
+  "exe": "/path/to/strata-v0.2.30-gfx803-linux-x86_64/run-strata.sh",
   "args": [
     "--pack", "/path/to/q4/gsq_iq3s/pack",
     "--native", "/path/to/q4/gsq_iq3s/trunk40.gguf",
@@ -127,7 +127,7 @@ This config replaces the older `v0.2.29` Docker recipe below. Key upgrades verif
     "--expert-cache", "auto",
     "--resident-experts",
     "--mtp", "/path/to/q4/gsq_iq3s/mtp-rt-blk40",
-    "--mtp-draft-vocab", "/path/to/strata-v0.2.30-gfx803/data/draft_vocab_en.bin",
+    "--mtp-draft-vocab", "/path/to/strata-v0.2.30-gfx803-linux-x86_64/data/draft_vocab_en.bin",
     "--spec", "3", "--spec-min-p", "0.5",
     "--kv", "int8", "--prefill", "2048",
     "--max-context", "98304", "--vram-reserve-mib", "576",
@@ -140,8 +140,6 @@ This config replaces the older `v0.2.29` Docker recipe below. Key upgrades verif
   "model_name": "qwen4exp_q4_lite",
   "log": "/path/to/live_engine.log",
   "env": {
-    "LD_LIBRARY_PATH": "/path/to/strata-v0.2.30-gfx803/lib:/path/to/strata-v0.2.30-gfx803/lib/llvm/lib:/path/to/strata-v0.2.30-gfx803/lib/rocm_sysdeps/lib",
-    "ROCBLAS_TENSILE_LIBPATH": "/path/to/strata-v0.2.30-gfx803/lib/rocblas/library/gfx803",
     "STRATA_ARENA_PIN_GIB": "none",
     "STRATA_ARENA_LOCK": "0",
     "STRATA_PIN_GUARD": "0",
@@ -150,7 +148,7 @@ This config replaces the older `v0.2.29` Docker recipe below. Key upgrades verif
     "STRATA_DROP_CACHE_ON_EXIT": "1"
   },
   "vision": {
-    "exe": "/path/to/strata-v0.2.30-gfx803/bin/strata-vision",
+    "exe": "/path/to/strata-v0.2.30-gfx803-linux-x86_64/run-strata-vision.sh",
     "mmproj": "/path/to/models/mmproj-Qwen4-35B-A3B-BF16.gguf",
     "model": "/path/to/q4/gsq_iq3s/trunk40.gguf",
     "gpu": false,
@@ -162,7 +160,7 @@ This config replaces the older `v0.2.29` Docker recipe below. Key upgrades verif
 }
 ```
 
-Launch natively on the host (requires `python3`, `python3-regex`, `python3-pil`; `glibc >= 2.43` for the pre-built release):
+Launch natively on any modern Linux distro (requires `python3`, `python3-regex`, `python3-pil`; `run-strata.sh` and `run-strata-vision.sh` use the release's bundled `ld-linux` and C/C++ libs so host glibc version does not matter):
 
 ```sh
 python3 /path/to/Strata/terminal/serve/server.py \

@@ -11,30 +11,72 @@ All figures below are medians of 3 fresh starts on the current patch (unless mar
 `--kv int8 --prefill 4096`, `STRATA_ARENA_PIN_GIB=none`. Raw logs: `results/0230-native/` (v0.2.30 native),
 `results/gsq-rco-iq3s/` (v0.2.29) and `results/v2-bench/` (v0.2.28).
 
-## Quick Start (No Docker): Release `v0.1.0` (Strata `v0.2.30`, 120 MB download)
+## Quick Start (No Docker, Any Modern Linux): Release `v0.1.0` (123 MB)
 
-You no longer need a 57 GB Docker image to run Strata on Polaris. Release `v0.1.0` bundles the pre-built **Strata `v0.2.30` (`engine 0.1.79`, Qwen 4 `q4_lite`)** binary, `strata-vision`, `draft_vocab_en.bin`, and only the **332 MB** of stripped `gfx803` ROCm shared libraries + rocBLAS Tensile kernels (`120 MB` `.tar.gz`):
+**Linux only (no Windows support).** **Tested on AMD Radeon RX 580 8 GB (`gfx803`)**; other 8 GB Polaris cards (RX 480 / 570 8 GB / 590) share `gfx803`, while **4 GB cards (RX 470 / 570 4 GB) are untested and likely too small for Qwen 4 35B**.
 
-```sh
-tar -xzf strata-v0.2.30-gfx803-linux-x86_64-glibc243.tar.gz
-cd strata-v0.2.30-gfx803-linux-x86_64-glibc243
-./run-strata.sh --help
-```
+You do not need Docker, a system ROCm install, or Ubuntu 26.04. Release `v0.1.0` bundles **Strata `v0.2.30` (`engine 0.1.79`)**, `strata-vision`, `draft_vocab_en.bin`, the **332 MB** `gfx803` ROCm runtime, and a **7.6 MB** bundled `ld-linux` + C/C++ runtime (`lib/sys/`), verified with **zero host library dependencies** (`--inhibit-cache`) so one archive works across Ubuntu 22.04 / 24.04 / 26.04, Linux Mint, Debian 12, Fedora, and Arch.
 
-### Requirements (Pre-built Release)
+### Requirements
 
 | Requirement | Details |
 |---|---|
-| GPU | AMD Polaris (`gfx803`: RX 470 / 480 / 570 / 580 / 590), 8 GB VRAM recommended |
+| OS | **Linux x86_64 only (no Windows)**; works across Ubuntu 22.04+, Mint, Debian 12+, Fedora, Arch (bundles its own `ld-linux` + glibc/libstdc++) |
+| GPU | **Tested on RX 580 8 GB (`gfx803`).** Other 8 GB Polaris cards share `gfx803`; **4 GB cards are untested and likely too small.** |
 | Kernel & Driver | Stock Linux `amdgpu` + `kfd` drivers (`/dev/kfd` and `/dev/dri/renderD128` accessible; user in `render` and `video` groups). **No Docker and no system ROCm install needed.** |
-| **glibc** | **`glibc >= 2.43`** (Ubuntu 26.04+, Arch Linux / CachyOS, Fedora 43+). On older distros (Ubuntu 24.04 `glibc 2.39`, Ubuntu 22.04 `glibc 2.35`, Debian 12), run the extracted tarball inside a small Ubuntu 26.04 `distrobox` / container (~150 MB) or build from `patches/strata-v0.2.30-gfx803.patch`. |
-| Host System Libs | `libdrm_amdgpu.so.1`, `libdrm.so.2`, `libnuma.so.1`, `libelf.so.1`, `libstdc++.so.6` (standard on desktop Linux) |
-| System RAM | 16 GB minimum (use the `--resident-experts` + `STRATA_PIN_GUARD=0` recipe in `docs/SERVE.md`); 32 GB+ recommended |
-| OpenAI Server (`server.py`) | `python3`, `python3-regex`, `python3-pil` (for image/WebP conversion with CPU vision) |
+| System RAM | 16 GB minimum (using the `--resident-experts` + `STRATA_PIN_GUARD=0` recipe below); 32 GB+ recommended |
+| Prep & Server Tools | `git`, `python3` (`python3-regex`, `python3-pil`, `huggingface-hub` for download) |
+
+### Extract to First Answer (5-Minute Quick Start)
+
+```sh
+# 1. Download and extract the standalone 123 MB runtime (no Docker)
+curl -LO https://github.com/vramcalculator/strata-gfx803/releases/download/v0.1.0/strata-v0.2.30-gfx803-linux-x86_64.tar.gz
+tar -xzf strata-v0.2.30-gfx803-linux-x86_64.tar.gz
+cd strata-v0.2.30-gfx803-linux-x86_64
+./run-strata.sh --help
+
+# 2. Fetch Strata v0.2.30 Python helper scripts (pack + MTP prep + OpenAI server)
+git clone --depth 1 --branch v0.2.30 https://github.com/Niko1221/Strata.git strata-tools
+
+# 3. Download ISTA DASLab GSQ-RCO IQ3_S (16.61 GB) + Q8_0 n-gram table (21.76 GB)
+mkdir -p models q4
+hf download ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF \
+  Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf \
+  ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf \
+  --local-dir models
+
+# 4. Prepare the Strata pack, expert profile, and built-in blk.40 MTP layer (once)
+python3 strata-tools/terminal/tools/qwen4_split_gguf.py \
+  --gguf models/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf --out q4/trunk40.gguf
+python3 strata-tools/terminal/tools/iq_pack.py \
+  --gguf q4/trunk40.gguf --out q4/pack --compat-bf16
+python3 strata-tools/terminal/tools/make_profile.py \
+  --no-base --n-layer 40 --n-expert 256 --out q4/expert-profile.bin
+python3 strata-tools/terminal/tools/qwen4_mtp_rt.py \
+  --gguf models/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf --out q4/mtp-rt-blk40 --experts native
+
+# 5. Tokenize a prompt and get your first answer with the tested 16 GB RAM + DMA flags
+python3 -c "import sys; sys.path.insert(0, 'strata-tools/terminal/tools'); \
+  from strata_tokenizer import Tokenizer; tk = Tokenizer.from_gguf('q4/trunk40.gguf'); \
+  open('q4/prompt.txt', 'w').write(','.join(map(str, tk.encode('The capital of France is Paris. The capital of Italy is'))))"
+
+STRATA_ARENA_PIN_GIB=none STRATA_ARENA_LOCK=0 STRATA_PIN_GUARD=0 \
+STRATA_RESIDENT_HEADROOM_GIB=1.5 STRATA_WATCHDOG_S=180 \
+./run-strata.sh \
+  --pack q4/pack --native q4/trunk40.gguf --native-dense-gguf q4/trunk40.gguf \
+  --ple-gguf models/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf \
+  --expert-profile q4/expert-profile.bin --expert-cache auto \
+  --resident-experts --mtp q4/mtp-rt-blk40 --mtp-draft-vocab data/draft_vocab_en.bin \
+  --spec 3 --spec-min-p 0.5 --kv int8 --prefill 2048 --max-context 98304 \
+  --vram-reserve-mib 576 --tokens-file q4/prompt.txt --max-new 64
+```
+
+For OpenAI / Anthropic server mode (`terminal/serve/server.py`) with tool calling and elastic CPU vision (`./run-strata-vision.sh`), see [docs/SERVE.md](docs/SERVE.md).
 
 ## What is new in Strata `v0.2.30` (engine `0.1.79`, Zero Docker + 6h 20m Zero-Crash Run)
 
-- **57 GB Docker -> 332 MB native runtime (120 MB `.tar.gz`):** `strata` links against only 12 ROCm `.so` files (321 MB) plus `lib/rocblas/library/gfx803/` (11 MB). Dropping Docker freed **53.4 GB** on the test desktop. See `scripts/extract-runtime.sh` and `scripts/run-strata.sh`.
+- **57 GB Docker -> 332 MB native runtime (123 MB distro-independent `.tar.gz`):** `strata` links against only 12 ROCm `.so` files (321 MB) plus `lib/rocblas/library/gfx803/` (11 MB), plus `lib/sys/` (7.6 MB bundled `ld-linux` + C/C++ libs so it runs on Ubuntu 22.04/24.04/26.04, Mint, Debian 12, Fedora, and Arch with 0 host `.so` leaks). Dropping Docker freed **53.4 GB** on the test desktop. See `scripts/extract-runtime.sh` and `scripts/run-strata.sh`.
 - **Interleaved `0.2.29` vs `0.2.30` A/B (`GSQ-RCO IQ3_S`, 64K, 3 runs each, ABA order):** zero regression, compute speed flat (`code1k` GPU wait `40.445` vs `40.252-40.314 ms/round`; 256/256 token parity on `code1k`, `mtp_prose1k`, and `mtp_code8k`; decode medians `20.65` / `29.21` / `26.32` / `25.15` tok/s on `0.2.30` vs `19.58` / `27.18` / `25.21` / `20.54` on `0.2.29`). See `results/0230-native/SUMMARY.md`.
 - **16 GB RAM pinch solved + Polaris hardware DMA unlocked:** combining `--resident-experts` + `STRATA_PIN_GUARD=0` (uses `hipHostMalloc` directly instead of Polaris-crashing `cudaHostRegister`) + `STRATA_RESIDENT_HEADROOM_GIB=1.5` + `--mtp-draft-vocab draft_vocab_en.bin` (cuts MTP draft head from **170.3 MiB to 64.9 MiB**, +105 MiB VRAM) keeps all **10.45 GiB** of non-GPU experts in RAM with **0 SSD reads** and **100% PCIe DMA** (1K prefill up to **122.2 tok/s**, **847 MiB** free VRAM and **1,732 MiB** available RAM in serve, **0 bytes** added to swap when CPU vision wakes up).
 - **`--kv-resident 16384` tested and skipped on Polaris:** runs cleanly (`2,863` GPU slots, `118.1 tok/s` prefill), but Polaris PCIe zero-copy KV reads drop decode to **4.29 tok/s**; keep KV in VRAM (`--kv int8`).

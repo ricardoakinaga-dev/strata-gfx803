@@ -106,7 +106,70 @@ Short 256-token tests pass with almost zero VRAM left. Multi-hour coding session
 
 ## Configs
 
-### Recommended 96K agentic config (`GSQ-RCO IQ3_S` + `blk.40` MTP + CPU vision)
+### Recommended `v0.2.30` Native 96K Agentic Config (Zero Docker, 16 GB RAM, 0 Crashes Over 6h 20m)
+
+This config replaces the older `v0.2.29` Docker recipe below. Key upgrades verified across a **6h 20m / 245-turn / 477,265-token / 20-vision** headless `opencode` session (**26.25 tok/s median decode, 84.2% GPU cache hit + 12.2% PCIe DMA, 0 crashes, 0 swap spikes**):
+
+- **`--resident-experts` + `STRATA_PIN_GUARD=0` + `STRATA_RESIDENT_HEADROOM_GIB=1.5`:** skips duplicating GPU-cached experts in RAM (`10.45 GiB` instead of `12.22 GiB`) and routes directly through `hipHostMalloc` hardware DMA (bypassing `STRATA_PIN_GUARD=1`'s paced `cudaHostRegister` path, which crashes on Polaris 40-bit VA).
+- **`--mtp-draft-vocab draft_vocab_en.bin`:** shrinks the `blk.40` draft head from `170.3 MiB` to **`64.9 MiB`** (+105 MiB VRAM freed for expert cache slots).
+- **`--conversation-cache-mib 0` + `--ple-row-cache 262144` + `STRATA_ARENA_LOCK=0` + `elastic_idle_s: 15`:** keeps **1,732 MiB** RAM available at idle and **566 MiB** still available when the 902 MiB CPU vision tower wakes up (**0 bytes** added to swap).
+- **Do NOT add `--kv-resident 16384` on Polaris:** it runs cleanly (`2,863` slots), but Polaris PCIe UVA zero-copy KV reads drop decode to **4.29 tok/s**. Keep KV in VRAM (`--kv int8`).
+
+```json
+{
+  "exe": "/path/to/strata-v0.2.30-gfx803/bin/strata",
+  "args": [
+    "--pack", "/path/to/q4/gsq_iq3s/pack",
+    "--native", "/path/to/q4/gsq_iq3s/trunk40.gguf",
+    "--native-dense-gguf", "/path/to/q4/gsq_iq3s/trunk40.gguf",
+    "--ple-gguf", "/path/to/models/Qwen4-35B-A3B-ngram-Q8_0.gguf",
+    "--expert-profile", "/path/to/q4/gsq_iq3s/expert-profile.bin",
+    "--expert-cache", "auto",
+    "--resident-experts",
+    "--mtp", "/path/to/q4/gsq_iq3s/mtp-rt-blk40",
+    "--mtp-draft-vocab", "/path/to/strata-v0.2.30-gfx803/data/draft_vocab_en.bin",
+    "--spec", "3", "--spec-min-p", "0.5",
+    "--kv", "int8", "--prefill", "2048",
+    "--max-context", "98304", "--vram-reserve-mib", "576",
+    "--conversation-cache-mib", "0",
+    "--ple-row-cache", "262144",
+    "--vision"
+  ],
+  "cwd": "/path/to/Strata",
+  "tokenizer": "/path/to/q4/gsq_iq3s/pack/tokenizer",
+  "model_name": "qwen4exp_q4_lite",
+  "log": "/path/to/live_engine.log",
+  "env": {
+    "LD_LIBRARY_PATH": "/path/to/strata-v0.2.30-gfx803/lib:/path/to/strata-v0.2.30-gfx803/lib/llvm/lib:/path/to/strata-v0.2.30-gfx803/lib/rocm_sysdeps/lib",
+    "ROCBLAS_TENSILE_LIBPATH": "/path/to/strata-v0.2.30-gfx803/lib/rocblas/library/gfx803",
+    "STRATA_ARENA_PIN_GIB": "none",
+    "STRATA_ARENA_LOCK": "0",
+    "STRATA_PIN_GUARD": "0",
+    "STRATA_RESIDENT_HEADROOM_GIB": "1.5",
+    "STRATA_WATCHDOG_S": "180",
+    "STRATA_DROP_CACHE_ON_EXIT": "1"
+  },
+  "vision": {
+    "exe": "/path/to/strata-v0.2.30-gfx803/bin/strata-vision",
+    "mmproj": "/path/to/models/mmproj-Qwen4-35B-A3B-BF16.gguf",
+    "model": "/path/to/q4/gsq_iq3s/trunk40.gguf",
+    "gpu": false,
+    "elastic": true,
+    "elastic_idle_s": 15,
+    "max_tokens": 300,
+    "threads": 4
+  }
+}
+```
+
+Launch natively on the host (requires `python3`, `python3-regex`, `python3-pil`; `glibc >= 2.43` for the pre-built release):
+
+```sh
+python3 /path/to/Strata/terminal/serve/server.py \
+  --engine strata --config cfg_serve_native.json --host 0.0.0.0 --port 8090
+```
+
+### Earlier `v0.2.29` Docker 96K agentic config (`GSQ-RCO IQ3_S` + `blk.40` MTP + CPU vision)
 
 This is the exact 96K config (`elastic_idle_s: 30`, `max_tokens: 300`) that ran the Blender wrap-up and the full 2-hour
 JS agent session (the earlier 3-turn `results/gsq-rco-iq3s/vision-server.log` smoke test used `60` and `512`):

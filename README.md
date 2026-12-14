@@ -8,8 +8,37 @@ Sapphire Nitro+ RX 580 8 GB (GDDR5, PCIe 3.0 x16), Ubuntu 26.04, headless. Write
 [Qwen 4 35B on RX 580](https://vramcalculator.com/qwen-4-35b-rx-580-8gb/).
 
 All figures below are medians of 3 fresh starts on the current patch (unless marked as single runs), 256 new tokens,
-`--kv int8 --prefill 4096`, `STRATA_ARENA_PIN_GIB=none`. Raw logs: `results/gsq-rco-iq3s/` (v0.2.29) and
-`results/v2-bench/` (v0.2.28).
+`--kv int8 --prefill 4096`, `STRATA_ARENA_PIN_GIB=none`. Raw logs: `results/0230-native/` (v0.2.30 native),
+`results/gsq-rco-iq3s/` (v0.2.29) and `results/v2-bench/` (v0.2.28).
+
+## Quick Start (No Docker): Release `v0.1.0` (Strata `v0.2.30`, 120 MB download)
+
+You no longer need a 57 GB Docker image to run Strata on Polaris. Release `v0.1.0` bundles the pre-built **Strata `v0.2.30` (`engine 0.1.79`, Qwen 4 `q4_lite`)** binary, `strata-vision`, `draft_vocab_en.bin`, and only the **332 MB** of stripped `gfx803` ROCm shared libraries + rocBLAS Tensile kernels (`120 MB` `.tar.gz`):
+
+```sh
+tar -xzf strata-v0.2.30-gfx803-linux-x86_64-glibc243.tar.gz
+cd strata-v0.2.30-gfx803-linux-x86_64-glibc243
+./run-strata.sh --help
+```
+
+### Requirements (Pre-built Release)
+
+| Requirement | Details |
+|---|---|
+| GPU | AMD Polaris (`gfx803`: RX 470 / 480 / 570 / 580 / 590), 8 GB VRAM recommended |
+| Kernel & Driver | Stock Linux `amdgpu` + `kfd` drivers (`/dev/kfd` and `/dev/dri/renderD128` accessible; user in `render` and `video` groups). **No Docker and no system ROCm install needed.** |
+| **glibc** | **`glibc >= 2.43`** (Ubuntu 26.04+, Arch Linux / CachyOS, Fedora 43+). On older distros (Ubuntu 24.04 `glibc 2.39`, Ubuntu 22.04 `glibc 2.35`, Debian 12), run the extracted tarball inside a small Ubuntu 26.04 `distrobox` / container (~150 MB) or build from `patches/strata-v0.2.30-gfx803.patch`. |
+| Host System Libs | `libdrm_amdgpu.so.1`, `libdrm.so.2`, `libnuma.so.1`, `libelf.so.1`, `libstdc++.so.6` (standard on desktop Linux) |
+| System RAM | 16 GB minimum (use the `--resident-experts` + `STRATA_PIN_GUARD=0` recipe in `docs/SERVE.md`); 32 GB+ recommended |
+| OpenAI Server (`server.py`) | `python3`, `python3-regex`, `python3-pil` (for image/WebP conversion with CPU vision) |
+
+## What is new in Strata `v0.2.30` (engine `0.1.79`, Zero Docker + 6h 20m Zero-Crash Run)
+
+- **57 GB Docker -> 332 MB native runtime (120 MB `.tar.gz`):** `strata` links against only 12 ROCm `.so` files (321 MB) plus `lib/rocblas/library/gfx803/` (11 MB). Dropping Docker freed **53.4 GB** on the test desktop. See `scripts/extract-runtime.sh` and `scripts/run-strata.sh`.
+- **Interleaved `0.2.29` vs `0.2.30` A/B (`GSQ-RCO IQ3_S`, 64K, 3 runs each, ABA order):** zero regression, compute speed flat (`code1k` GPU wait `40.445` vs `40.252-40.314 ms/round`; 256/256 token parity on `code1k`, `mtp_prose1k`, and `mtp_code8k`; decode medians `20.65` / `29.21` / `26.32` / `25.15` tok/s on `0.2.30` vs `19.58` / `27.18` / `25.21` / `20.54` on `0.2.29`). See `results/0230-native/SUMMARY.md`.
+- **16 GB RAM pinch solved + Polaris hardware DMA unlocked:** combining `--resident-experts` + `STRATA_PIN_GUARD=0` (uses `hipHostMalloc` directly instead of Polaris-crashing `cudaHostRegister`) + `STRATA_RESIDENT_HEADROOM_GIB=1.5` + `--mtp-draft-vocab draft_vocab_en.bin` (cuts MTP draft head from **170.3 MiB to 64.9 MiB**, +105 MiB VRAM) keeps all **10.45 GiB** of non-GPU experts in RAM with **0 SSD reads** and **100% PCIe DMA** (1K prefill up to **122.2 tok/s**, **847 MiB** free VRAM and **1,732 MiB** available RAM in serve, **0 bytes** added to swap when CPU vision wakes up).
+- **`--kv-resident 16384` tested and skipped on Polaris:** runs cleanly (`2,863` GPU slots, `118.1 tok/s` prefill), but Polaris PCIe zero-copy KV reads drop decode to **4.29 tok/s**; keep KV in VRAM (`--kv int8`).
+- **6h 20m continuous agent stress test (native `v0.2.30`, 96K, `blk.40` MTP, elastic CPU vision):** **245 completed turns**, **477,265 generated tokens**, **20 elastic CPU vision cycles** (median `5.7 s` cold start), peak **66,082** prompt tokens, **26.25 tok/s median decode** (`21.80` to `35.70` tok/s), **84.2%** GPU cache hit (+**12.2%** PCIe DMA), **0 crashes, 0 restarts, 0 watchdog timeouts, 0 OOMs** (`1,068 MiB` RAM and `823 MiB` VRAM still free at end).
 
 ## Headline: ISTA GSQ-RCO IQ3_S + built-in MTP on Strata v0.2.29 (24.8 to 28.8 tok/s)
 

@@ -8,14 +8,24 @@ Sapphire Nitro+ RX 580 8 GB (GDDR5, PCIe 3.0 x16), Ubuntu 26.04, headless. Write
 [Qwen 4 35B on RX 580](https://vramcalculator.com/qwen-4-35b-rx-580-8gb/).
 
 All figures below are medians of 3 fresh starts on the current patch (unless marked as single runs), 256 new tokens,
-`--kv int8 --prefill 4096`, `STRATA_ARENA_PIN_GIB=none`. Raw logs: `results/0230-native/` (v0.2.30 native),
+`--kv int8 --prefill 4096`, `STRATA_ARENA_PIN_GIB=none`. Raw logs: `results/0232-native/` (v0.2.32 native + `#8332` `HostGraphLaunch`), `results/0230-native/` (v0.2.30 native),
 `results/gsq-rco-iq3s/` (v0.2.29) and `results/v2-bench/` (v0.2.28).
 
-## Quick Start (No Docker, Any Modern Linux): Release `v0.1.0` (123 MB)
+## What is new in Strata `v0.2.32` (engine `0.1.81`, Control `0.1.82`, `#8332` `HostGraphLaunch` Fix)
+
+- **Updated to Strata `v0.2.32` (`5b5df5c206da`, engine `0.1.81`):** `patches/strata-v0.2.32-gfx803.patch` rebases cleanly onto `v0.2.32`, fixes `engine/src/prefill/gemm.cu` for `STRATA_HIP_GFX906` (moves `#include "gemm_r9700.inc"` after `#include <cuda_runtime.h>` and guards `try_hipblaslt_bf16_out` with `#if defined(STRATA_HIPBLASLT_AVAILABLE)`), and brings upstream `0.1.81` K-quant support (`GSQ-RCO-Q3_K_XXS`, `Q3_K`, `Q3_K_XL`, `Q4_K_S`) and optional BF16 word-table support to Polaris `gfx803`.
+- **Fixed `#8332` `HostGraphLaunch` compile gate on `gfx803` (`STRATA_VERIFY_HGL=1`):** upstream `engine/src/core/verify.cpp` had `#if !defined(STRATA_HIP_GFX906)` around `#define STRATA_VERIFY_HGL 1`, which silently turned `STRATA_VERIFY_ASYNC_LAUNCH=1` into a no-op on `gfx803` and `gfx906`. Community testing by `@kaimrdzt` on `Niko1221/Strata#8332` showed that enabling `STRATA_VERIFY_HGL` and setting `STRATA_VERIFY_ASYNC_LAUNCH=1` resolves `#267` verify-window GPU-wait SIGABRT hangs during long thinking / structured output (`--spec 4 --lookup-max-t 12 --lookup-chain 2`).
+- **RX 580 `v0.2.32` verification (`results/0232-native/SUMMARY.md`):**
+  - **64/64 greedy token bit-exact parity** across `v0.2.30` (23.93 tok/s), `v0.2.32` default sync HGL (23.74 tok/s), and `v0.2.32` with `STRATA_VERIFY_ASYNC_LAUNCH=1` (23.60 tok/s) on `GSQ-RCO-IQ3_S` + `blk.40` MTP.
+  - **`STRATA_LAUNCH_PROBE=1`** confirmed helper-thread `HostGraphLaunch` runs cleanly on `gfx803` (0.17 to 2.24 ms handoff; on multiple windows the GPU already rang layer 0 before the 2.2 ms handoff returned).
+  - **4,096-token pelican SVG stress run** (`--spec 4 --lookup-max-t 12 --lookup-chain 2 --temperature 0.3`, `STRATA_VERIFY_ASYNC_LAUNCH=1`): completed cleanly (`rc=0`, **30.68 tok/s**, 1,363 rounds, 0 hangs).
+  - **Zero-overhead default:** leaving `STRATA_VERIFY_ASYNC_LAUNCH` unset keeps synchronous `hipGraphLaunch`; set `STRATA_VERIFY_ASYNC_LAUNCH=1` if you hit verify-window `#267` hangs on long thinking or wide lookup windows.
+
+## Quick Start (No Docker, Any Modern Linux): Standalone Universal Bundle (124 MB)
 
 **Linux only (no Windows support).** **Tested on AMD Radeon RX 580 8 GB (single GPU) and 2x RX 590 8 GB (dual GPU, community verified by [@Tttp7k](https://x.com/Tttp7k/status/2132567501611602168))**; other 8 GB Polaris cards (RX 480 / 570 8 GB) share `gfx803`, while **4 GB cards (RX 470 / 570 4 GB) are untested and likely too small for Qwen 4 35B**.
 
-You do not need Docker, a system ROCm install, or Ubuntu 26.04. Release `v0.1.0` bundles **Strata `v0.2.30` / `v0.2.31` (`engine 0.1.79`)**, `strata-vision`, `draft_vocab_en.bin`, the **332 MB** `gfx803` ROCm runtime, and a **7.6 MB** bundled `ld-linux` + C/C++ runtime (`lib/sys/`), verified with **zero host library dependencies** (`--inhibit-cache`) so one archive works across Ubuntu 22.04 / 24.04 / 26.04, Linux Mint, Debian 12, Fedora, Arch, and openSUSE Tumbleweed. (Strata `v0.2.31` made zero C++/HIP source changes in `engine/` and keeps `0.1.79` on NVIDIA, AMD, Intel, and Mac, so this `0.1.79` binary works directly with `v0.2.31` tools and server.)
+You do not need Docker, a system ROCm install, or Ubuntu 26.04. Release `v0.2.0` bundles **Strata `v0.2.32` (`engine 0.1.81`)** with the `#8332` `STRATA_VERIFY_HGL=1` fix, `strata-vision`, `draft_vocab_en.bin`, the **332 MB** `gfx803` ROCm runtime, and a **7.6 MB** bundled `ld-linux` + C/C++ runtime (`lib/sys/`), verified with **zero host library dependencies** (`--inhibit-cache`) so one archive works across Ubuntu 22.04 / 24.04 / 26.04, Linux Mint, Debian 12, Fedora, Arch, and openSUSE Tumbleweed.
 
 ### Requirements
 
@@ -30,14 +40,14 @@ You do not need Docker, a system ROCm install, or Ubuntu 26.04. Release `v0.1.0`
 ### Extract to First Answer (5-Minute Quick Start)
 
 ```sh
-# 1. Download and extract the standalone 123 MB runtime (no Docker)
-curl -LO https://github.com/vramcalculator/strata-gfx803/releases/download/v0.1.0/strata-v0.2.30-gfx803-linux-x86_64.tar.gz
-tar -xzf strata-v0.2.30-gfx803-linux-x86_64.tar.gz
-cd strata-v0.2.30-gfx803-linux-x86_64
+# 1. Download and extract the standalone 124 MB runtime (no Docker)
+curl -LO https://github.com/vramcalculator/strata-gfx803/releases/download/v0.2.0/strata-v0.2.32-gfx803-linux-x86_64.tar.gz
+tar -xzf strata-v0.2.32-gfx803-linux-x86_64.tar.gz
+cd strata-v0.2.32-gfx803-linux-x86_64
 ./run-strata.sh --help
 
-# 2. Fetch Strata v0.2.31 Python helper scripts (pack + MTP prep + OpenAI server)
-git clone --depth 1 --branch v0.2.31 https://github.com/Niko1221/Strata.git strata-tools
+# 2. Fetch Strata v0.2.32 Python helper scripts (pack + MTP prep + OpenAI server)
+git clone --depth 1 --branch v0.2.32 https://github.com/Niko1221/Strata.git strata-tools
 
 # 3. Download ISTA DASLab GSQ-RCO IQ3_S (16.61 GB) + Q8_0 n-gram table (21.76 GB)
 mkdir -p models q4

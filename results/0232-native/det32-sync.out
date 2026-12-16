@@ -1,0 +1,18 @@
+speculation              27 rounds of 5, drafts accepted 37 of 46 (0.804), 2.37 tokens per round
+window sizes             T1:1 T2:6 T3:20 T4:0 T5:0  (min draft probability 0.50, draft-conf 0.00, cost rule 0)
+suffix drafts            2 windows, drafts accepted 2 of 4
+accepted per round       0:1 1:15 2:11 3:0 4:0
+verify window            wait for rings 36.338  pool 22.675  host 0.093  commit 0.490 ms/round; CPU experts 3.13 distinct / 3.59 routed per layer
+pool multi               gate/up 22.000  quantize 0.000  down 0.000 ms/round; 7.3 GB/s over the rows phases; CPU pool call 22.605 ms/round
+dispatch                 plan 0.093  activation quantize 0.176  jobs 0.033  run 22.038 ms/round
+adaptive tier            1099 experts swapped into the VRAM tier (every 2 rounds, 22.784 ms/round)
+resident RAM             9.64 GiB of experts in RAM, 1099 exchanged with the VRAM tier, 0 blob reads from the file
+expert tiers             decode: RAM 4826 blobs, files 0 blobs, 0.0 MB read from the files (0.00 MB/round, 0.0 ms/round of reading, 0.00 GB/s per reading thread) (the GGUF in place); prompt copies 0.0 MB
+io path                  file reads: page cache held 10776.1 MB, not 3166.5 MB (mincore at the read); io prefetch on: 0 read ahead, 0 used, 0 unused, 0 skipped (cached), 0 dropped; pread 3248.9 MB in 7363 calls (19.35 ms each); decode waited 45.4 ms/round in the fetches
+routing prefetch         0 experts warmed, 0 of the file tier's 0 blob reads had been warmed (0.0%); predictor 18.5 ms/round on its thread, 146 layers skipped (still busy)
+pcie experts             0.32 distinct experts per layer read over PCIe (share 55/256 of the misses)
+mtp                      7.149 ms/round drafting (26 rounds), MTP prompt 75.6 ms, 610 MiB of VRAM
+prompt  : 760 6511 314 9338 369 11751 13 561 6511 314 14898 369
+output  : 21047 13 561 6511 314 17163 369 23327 13 561 6511 314 9564 369 19241 13 561 6511 314 23655 369 44299 13 561 6511 314 14437 369 50779 13 561 6511 314 6124 369 25358 13 561 6511 314 5440 369 25701 13 561 6511 314 8100 369 21717 13 561 6511 314 15477 369 184849 13 561 6511 314 6650 369 31106
+decode                   64 tokens in 2695.8 ms  ->  23.74 tok/s
+prefill                  11 tokens in 1316.6 ms  ->  8.35 tok/s  (time to first token 54729.1 ms)

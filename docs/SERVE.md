@@ -106,10 +106,12 @@ Short 256-token tests pass with almost zero VRAM left. Multi-hour coding session
 
 ## Configs
 
-### Recommended `v0.2.30` / `v0.2.31` Native 96K Agentic Config (Zero Docker, 16 GB RAM, 0 Crashes Over 6h 20m)
+### Recommended `v0.2.32` (engine `0.1.81`) Native 96K Agentic Config (Zero Docker, 16 GB RAM)
 
-This config replaces the older `v0.2.29` Docker recipe below. Use `v0.2.31` for `terminal/serve/server.py` to get queued picture handling (`#9353`) and `/v1/models` vision capability reporting (`#9522`, `#9378`); the `0.1.79` `gfx803` engine binary from Release `v0.1.0` works unchanged (zero C++/HIP source changes in `engine/` between `v0.2.30` and `v0.2.31`). Key upgrades verified across a **6h 20m / 245-turn / 477,265-token / 20-vision** headless `opencode` session (**26.25 tok/s median decode, 84.2% GPU cache hit + 12.2% PCIe DMA, 0 crashes, 0 swap spikes**):
+Use `v0.2.32` for both the `gfx803` engine (`patches/strata-v0.2.32-gfx803.patch`, engine `0.1.81`) and `terminal/serve/server.py`. On top of the `v0.2.30` / `v0.2.31` recipe verified across a **6h 20m / 245-turn / 477,265-token / 20-vision** headless `opencode` session (**26.25 tok/s median decode, 84.2% GPU cache hit + 12.2% PCIe DMA, 0 crashes, 0 swap spikes**), `v0.2.32` adds:
 
+- **`STRATA_VERIFY_HGL=1` compiled in (`#8332` fix):** add `"STRATA_VERIFY_ASYNC_LAUNCH": "1"` to `"env"` if you run wide lookup windows (`--spec 4 --lookup-max-t 12 --lookup-chain 2`) or hit verify-window GPU-wait (`#267`) SIGABRT hangs during long thinking / structured output. Leaving it unset keeps synchronous `hipGraphLaunch` with zero overhead.
+- **ISTA-DASLab GSQ-RCO K-quant support (`0.1.81`):** `GSQ-RCO-Q3_K_XXS` (14.46 GB), `Q3_K` (16.61 GB), `Q3_K_XL` (18.77 GB), `Q4_K_S` (20.92 GB) are now supported alongside `GSQ-RCO-IQ3_S`.
 - **`--resident-experts` + `STRATA_PIN_GUARD=0` + `STRATA_RESIDENT_HEADROOM_GIB=1.5`:** skips duplicating GPU-cached experts in RAM (`10.45 GiB` instead of `12.22 GiB`) and routes directly through `hipHostMalloc` hardware DMA (bypassing `STRATA_PIN_GUARD=1`'s paced `cudaHostRegister` path, which crashes on Polaris 40-bit VA).
 - **`--mtp-draft-vocab draft_vocab_en.bin`:** shrinks the `blk.40` draft head from `170.3 MiB` to **`64.9 MiB`** (+105 MiB VRAM freed for expert cache slots).
 - **`--conversation-cache-mib 0` + `--ple-row-cache 262144` + `STRATA_ARENA_LOCK=0` + `elastic_idle_s: 15`:** keeps **1,732 MiB** RAM available at idle and **566 MiB** still available when the 902 MiB CPU vision tower wakes up (**0 bytes** added to swap).
@@ -117,7 +119,7 @@ This config replaces the older `v0.2.29` Docker recipe below. Use `v0.2.31` for 
 
 ```json
 {
-  "exe": "/path/to/strata-v0.2.30-gfx803-linux-x86_64/run-strata.sh",
+  "exe": "/path/to/strata-v0.2.32-gfx803-linux-x86_64/run-strata.sh",
   "args": [
     "--pack", "/path/to/q4/gsq_iq3s/pack",
     "--native", "/path/to/q4/gsq_iq3s/trunk40.gguf",
@@ -127,7 +129,7 @@ This config replaces the older `v0.2.29` Docker recipe below. Use `v0.2.31` for 
     "--expert-cache", "auto",
     "--resident-experts",
     "--mtp", "/path/to/q4/gsq_iq3s/mtp-rt-blk40",
-    "--mtp-draft-vocab", "/path/to/strata-v0.2.30-gfx803-linux-x86_64/data/draft_vocab_en.bin",
+    "--mtp-draft-vocab", "/path/to/strata-v0.2.32-gfx803-linux-x86_64/data/draft_vocab_en.bin",
     "--spec", "3", "--spec-min-p", "0.5",
     "--kv", "int8", "--prefill", "2048",
     "--max-context", "98304", "--vram-reserve-mib", "576",
@@ -148,7 +150,7 @@ This config replaces the older `v0.2.29` Docker recipe below. Use `v0.2.31` for 
     "STRATA_DROP_CACHE_ON_EXIT": "1"
   },
   "vision": {
-    "exe": "/path/to/strata-v0.2.30-gfx803-linux-x86_64/run-strata-vision.sh",
+    "exe": "/path/to/strata-v0.2.32-gfx803-linux-x86_64/run-strata-vision.sh",
     "mmproj": "/path/to/models/mmproj-Qwen4-35B-A3B-BF16.gguf",
     "model": "/path/to/q4/gsq_iq3s/trunk40.gguf",
     "gpu": false,

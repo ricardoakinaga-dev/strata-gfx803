@@ -1,10 +1,10 @@
 #!/bin/sh
-# Strata v0.2.31 (or STRATA_TAG=v0.2.30) + the gfx803 patch, built inside the rocBLAS image from step 1.
-# Optional env: STRATA_TAG (default v0.2.31), WORK (default $PWD/work), MODELS (default $WORK/models),
+# Strata v0.2.32 (or STRATA_TAG=v0.2.31 / v0.2.30) + the gfx803 patch, built inside the rocBLAS image from step 1.
+# Optional env: STRATA_TAG (default v0.2.32), WORK (default $PWD/work), MODELS (default $WORK/models),
 # IMAGE, CONTAINER (default strata803), DOCKER (default docker), JOBS (default 3).
 set -eu
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-STRATA_TAG=${STRATA_TAG:-v0.2.31}
+STRATA_TAG=${STRATA_TAG:-v0.2.32}
 DOCKER=${DOCKER:-docker}
 CONTAINER=${CONTAINER:-strata803}
 JOBS=${JOBS:-3}
@@ -19,13 +19,17 @@ MODELS=$(cd "$MODELS" && pwd)
 cd "$WORK"
 [ -d strata ] || git clone --depth 1 --branch "$STRATA_TAG" https://github.com/Niko1221/Strata.git strata
 cd strata
-# Apply the combined gfx803 + usage() patch (applies cleanly to both v0.2.30 and v0.2.31 with 0 fuzz).
-if git apply --check "$REPO/patches/strata-v0.2.30-gfx803.patch" 2>/dev/null; then
-  git apply "$REPO/patches/strata-v0.2.30-gfx803.patch"
-elif git apply --reverse --check "$REPO/patches/strata-v0.2.30-gfx803.patch" 2>/dev/null; then
+case "$STRATA_TAG" in
+  v0.2.30|v0.2.31) PATCH="$REPO/patches/strata-v0.2.30-gfx803.patch" ;;
+  *) PATCH="$REPO/patches/strata-v0.2.32-gfx803.patch" ;;
+esac
+# Apply the combined gfx803 + HostGraphLaunch (#8332) + usage() patch.
+if git apply --check "$PATCH" 2>/dev/null; then
+  git apply "$PATCH"
+elif git apply --reverse --check "$PATCH" 2>/dev/null; then
   echo "patch already applied"
 else
-  echo "the patch does not apply to this Strata tree (expected tag v0.2.30 or v0.2.31)" >&2
+  echo "the patch $PATCH does not apply to this Strata tree ($STRATA_TAG)" >&2
   exit 1
 fi
 

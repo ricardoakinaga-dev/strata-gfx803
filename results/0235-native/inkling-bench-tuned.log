@@ -1,0 +1,15 @@
+[ink-hip] dispatch guard: max_prefill_chunk 2048 (cu_count 36 as HIP reports it)
+[kv] hip: K/V cache fp8 (--kv given)
+[ink-hip] SWA KV ring 1536 positions (window 1024, forward_batch span cap 512)
+[ink-hip] expert codec classes over 24 layers: gate_up S_K 0 / SF4 0 / MX8 0 / other (GGUF or mixed) 24; down S_K 0 / SF4 0 / MX8 0 / other 24
+[ink-hip] Capped max_prefill_chunk=256 (post-load free=784 MiB) to avoid batch scratch VRAM spike
+[ink-hip] elastic K/V: the 8 global pools reserve 2.00 GiB of address space and map 2 MiB chunks as the context grows (free floor 256 MiB)
+[ink-hip] Global KV pool: the card has no chunks left for it (experts at their floor) -> spilled to host-mapped pinned KV (cap=32 pages)
+[ink-hip] Global KV pool: the card has no chunks left for it (experts at their floor) -> spilled to host-mapped pinned KV (cap=32 pages)
+[ink-hip] Global KV pool: the card has no chunks left for it (experts at their floor) -> spilled to host-mapped pinned KV (cap=32 pages)
+[ink-hip] Global KV pool: the card has no chunks left for it (experts at their floor) -> spilled to host-mapped pinned KV (cap=32 pages)
+[ink-hip] Global KV pool: the card has no chunks left for it (experts at their floor) -> spilled to host-mapped pinned KV (cap=32 pages)
+[ink-hip] Global KV pool: the card has no chunks left for it (experts at their floor) -> spilled to host-mapped pinned KV (cap=32 pages)
+[ink-hip] Global KV pool: the card has no chunks left for it (experts at their floor) -> spilled to host-mapped pinned KV (cap=32 pages)
+[ink-hip] Global KV pool: the card has no chunks left for it (experts at their floor) -> spilled to host-mapped pinned KV (cap=32 pages)
+[bench] backend=hip format=strata parallel=1 gpus=1 kv=fp8 prompt=256 gen=128 | prefill=31.1 ppts (8.24s) | decode=5.1 tps agg (5.1 tps/slot, 25.03s)

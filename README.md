@@ -1,15 +1,33 @@
-# strata-gfx803: Strata on AMD Polaris (RX 470 / 480 / 570 / 580 / 590)
+# strata-gfx803: Multi-Model Strata on AMD Polaris (RX 470 / 480 / 570 / 580 / 590)
 
 Run [Strata](https://github.com/Niko1221/Strata), the hot-expert MoE inference engine, on an **AMD Radeon RX 580 8 GB**:
-a card that Ubuntu's ROCm 7.1 refuses and that Strata does not list. Tested with **Qwen 4 35B-A3B**.
+a card that Ubuntu's ROCm 7.1 refuses and that Strata does not list. Live-verified with **Qwen 4 35B-A3B** and
+**Inkling 2 Mini**, plus experimental `gfx803` binaries for **Qwen 3.6 35B-A3B** and **Qwen 3.8 Flash-Next 80B-A3B**.
 
 Everything here was measured on one machine: Intel Core i5-6600 (4 cores), 16 GB DDR4-2133 (15.06 GiB usable RAM),
 Sapphire Nitro+ RX 580 8 GB (GDDR5, PCIe 3.0 x16), Ubuntu 26.04, headless. Write-up:
 [Qwen 4 35B on RX 580](https://vramcalculator.com/qwen-4-35b-rx-580-8gb/).
 
 All figures below are medians of 3 fresh starts on the current patch (unless marked as single runs), 256 new tokens,
-`--kv int8 --prefill 4096`, `STRATA_ARENA_PIN_GIB=none`. Raw logs: `results/0232-native/` (v0.2.32 native + `#8332` `HostGraphLaunch`), `results/0230-native/` (v0.2.30 native),
+`--kv int8 --prefill 4096`, `STRATA_ARENA_PIN_GIB=none`. Raw logs: `results/0235-native/` (v0.2.35 multi-model),
+`results/0232-native/` (v0.2.32 native + `#8332` `HostGraphLaunch`), `results/0230-native/` (v0.2.30 native),
 `results/gsq-rco-iq3s/` (v0.2.29) and `results/v2-bench/` (v0.2.28).
+
+## What is new in Strata `v0.2.35` (Multi-Model `gfx803` Release `v0.3.0`)
+
+One unified patch (`patches/strata-v0.2.35-gfx803.patch`, 13 files, +67 / -12 lines) and one **150 MB** self-contained Linux bundle (`strata-v0.2.35-gfx803-linux-x86_64.tar.gz`) sharing a single ROCm 10.1 `gfx803` runtime across five native binaries:
+
+| Launcher | Engine | Models Covered | Status on RX 580 8 GB (`gfx803`) |
+|---|---|---|---|
+| `./run-strata.sh` | `strata 0.1.85` (`q4_lite` + `qwen35moe`) | **Qwen 4 35B-A3B** (`.strata` + GGUF) | **Live-verified:** **31.53 tok/s** on 4,096-tok pelican (`32K`), **20.78 tok/s** `prose1k` (`98K`), **64/64 exact parity** at 32K and 256K (`--kv-resident 20480`, 2,624 VRAM slots) |
+| `./run-strata-inkling.sh` | `strata-inkling 0.1.83` | **Inkling 2 Mini** (`.strata` v1.1 + GGUF) | **Live-verified:** `ink_hip_test` OVERALL PASS, 16/16 GGUF codec types PASS, `--selfcheck` PASS, **`Inkling-2-Mini-SQ-10.strata` 32/32 exact token match vs CPU** (`5.88 tok/s` GPU vs `3.10 tok/s` CPU, no drafter) |
+| `./run-strata-q36.sh` | `strata-q36 0.1.85` | **Qwen 3.6 35B-A3B** (`qwen35moe`) | **Experimental (compile-verified):** enabled via `cublasGemmStridedBatchedEx` shim + wave64 logical-warp shuffles (also linked into `strata`) |
+| `./run-strata-flash-next.sh` | `strata-flash-next 0.1.85` | **Qwen 3.8 Flash-Next 80B-A3B** (`flash_next`) | **Experimental (compile-verified):** same verified wave64 engine for RX 580 + 48-64 GB RAM hosts |
+| `./run-strata-vision.sh` | `strata-vision` | Elastic CPU picture reader (`mmproj`) | **Live-verified** (byte-identical between `0.2.32` and `0.2.35`) |
+
+- **Qwen 4 35B-A3B highlights (`results/0235-native/SUMMARY.md`):** `pel32k` 4,096-token stress run climbed from `30.68 tok/s` (`v0.2.32`) to **`31.53 tok/s`** (`v0.2.35`), and 98K-context `prose1k` jumped from `13.23 tok/s` to **`20.78 tok/s`** at 0 disk reads. Streamed 256K context (`--max-context 262144 --kv-resident 20480`) loaded cleanly with `2,624` VRAM expert slots and **64/64 exact token parity** (swap-bound to `6.45 tok/s` on 16 GB RAM; full speed requires 32 GB+ RAM).
+- **Inkling 2 Mini highlights:** added a 4-line `#if defined(__gfx803__)` scalar FP16 fallback for `fdot2_f32` in `engine/src/inkling2/hip/ink_hip_common.hip.h`. Both official HIP parity suites (`ink_hip_test` and `ink_hip_gguf_types_test` across all 16 GGUF types) and live `Inkling-2-Mini-SQ-10.strata` generation passed on the RX 580 with **32/32 exact token parity** against `--cpu`.
+- **Not supported on `gfx803`:** `strata-nemochonk` (Mistral 5 Nano 95B) is wave32-only upstream and requires a dedicated wave64 kernel rewrite plus 64 GB RAM; `strata-ling32` and `strata-hy4` also remain wave32-only upstream.
 
 ## What is new in Strata `v0.2.32` (engine `0.1.81`, Control `0.1.82`, `#8332` `HostGraphLaunch` Fix)
 
@@ -21,11 +39,11 @@ All figures below are medians of 3 fresh starts on the current patch (unless mar
   - **4,096-token pelican SVG stress run** (`--spec 4 --lookup-max-t 12 --lookup-chain 2 --temperature 0.3`, `STRATA_VERIFY_ASYNC_LAUNCH=1`): completed cleanly (`rc=0`, **30.68 tok/s**, 1,363 rounds, 0 hangs).
   - **Zero-overhead default:** leaving `STRATA_VERIFY_ASYNC_LAUNCH` unset keeps synchronous `hipGraphLaunch`; set `STRATA_VERIFY_ASYNC_LAUNCH=1` if you hit verify-window `#267` hangs on long thinking or wide lookup windows.
 
-## Quick Start (No Docker, Any Modern Linux): Standalone Universal Bundle (124 MB)
+## Quick Start (No Docker, Any Modern Linux): Standalone Universal Bundle (150 MB)
 
 **Linux only (no Windows support).** **Tested on AMD Radeon RX 580 8 GB (single GPU) and 2x RX 590 8 GB (dual GPU, community verified by [@Tttp7k](https://x.com/Tttp7k/status/2132567501611602168))**; other 8 GB Polaris cards (RX 480 / 570 8 GB) share `gfx803`, while **4 GB cards (RX 470 / 570 4 GB) are untested and likely too small for Qwen 4 35B**.
 
-You do not need Docker, a system ROCm install, or Ubuntu 26.04. Release `v0.2.0` bundles **Strata `v0.2.32` (`engine 0.1.81`)** with the `#8332` `STRATA_VERIFY_HGL=1` fix, `strata-vision`, `draft_vocab_en.bin`, the **332 MB** `gfx803` ROCm runtime, and a **7.6 MB** bundled `ld-linux` + C/C++ runtime (`lib/sys/`), verified with **zero host library dependencies** (`--inhibit-cache`) so one archive works across Ubuntu 22.04 / 24.04 / 26.04, Linux Mint, Debian 12, Fedora, Arch, and openSUSE Tumbleweed.
+You do not need Docker, a system ROCm install, or Ubuntu 26.04. Release `v0.3.0` bundles **Strata `v0.2.35`** (`strata 0.1.85`, `strata-inkling 0.1.83`, `strata-q36 0.1.85`, `strata-flash-next 0.1.85`, `strata-vision`), `draft_vocab_en.bin`, the **332 MB** `gfx803` ROCm runtime, and a **7.6 MB** bundled `ld-linux` + C/C++ runtime (`lib/sys/`), verified with **zero host library dependencies** (`--inhibit-cache`) so one archive works across Ubuntu 22.04 / 24.04 / 26.04, Linux Mint, Debian 12, Fedora, Arch, and openSUSE Tumbleweed.
 
 ### Requirements
 
@@ -34,20 +52,21 @@ You do not need Docker, a system ROCm install, or Ubuntu 26.04. Release `v0.2.0`
 | OS | **Linux x86_64 only (no Windows)**; verified on Ubuntu 26.04 and openSUSE Tumbleweed (kernel 7.3.8), and portable across Ubuntu 22.04+, Mint, Debian 12+, Fedora, Arch (bundles its own `ld-linux` + glibc/libstdc++) |
 | GPU | **Tested on RX 580 8 GB (1x) and RX 590 8 GB (2x, `--layer-split auto`).** Other 8 GB Polaris cards share `gfx803`; **4 GB cards are untested and likely too small.** |
 | Kernel & Driver | Stock Linux `amdgpu` + `kfd` drivers (`/dev/kfd` and `/dev/dri/renderD128` accessible; user in `render` and `video` groups). **No Docker and no system ROCm install needed.** |
-| System RAM | 16 GB minimum (using the `--resident-experts` + `STRATA_PIN_GUARD=0` recipe below); 32 GB+ recommended |
+| System RAM | 16 GB minimum (for Qwen 4 35B / Inkling 2 Mini); 32 GB+ recommended (48-64 GB for Flash-Next 80B) |
 | Prep & Server Tools | `git`, `python3` (`python3-regex`, `python3-pil`, `huggingface-hub` for download) |
 
-### Extract to First Answer (5-Minute Quick Start)
+### Extract to First Answer (5-Minute Quick Start: Qwen 4 35B-A3B)
 
 ```sh
-# 1. Download and extract the standalone 124 MB runtime (no Docker)
-curl -LO https://github.com/vramcalculator/strata-gfx803/releases/download/v0.2.0/strata-v0.2.32-gfx803-linux-x86_64.tar.gz
-tar -xzf strata-v0.2.32-gfx803-linux-x86_64.tar.gz
-cd strata-v0.2.32-gfx803-linux-x86_64
-./run-strata.sh --help
+# 1. Download and extract the standalone 150 MB multi-model runtime (no Docker)
+curl -LO https://github.com/vramcalculator/strata-gfx803/releases/download/v0.3.0/strata-v0.2.35-gfx803-linux-x86_64.tar.gz
+tar -xzf strata-v0.2.35-gfx803-linux-x86_64.tar.gz
+cd strata-v0.2.35-gfx803-linux-x86_64
+./run-strata.sh --version
+./run-strata-inkling.sh --version
 
-# 2. Fetch Strata v0.2.32 Python helper scripts (pack + MTP prep + OpenAI server)
-git clone --depth 1 --branch v0.2.32 https://github.com/Niko1221/Strata.git strata-tools
+# 2. Fetch Strata v0.2.35 Python helper scripts (pack + MTP prep + OpenAI server)
+git clone --depth 1 --branch v0.2.35 https://github.com/Niko1221/Strata.git strata-tools
 
 # 3. Download ISTA DASLab GSQ-RCO IQ3_S (16.61 GB) + Q8_0 n-gram table (21.76 GB)
 mkdir -p models q4
@@ -80,6 +99,19 @@ STRATA_RESIDENT_HEADROOM_GIB=1.5 STRATA_WATCHDOG_S=180 \
   --resident-experts --mtp q4/mtp-rt-blk40 --mtp-draft-vocab data/draft_vocab_en.bin \
   --spec 3 --spec-min-p 0.5 --kv int8 --prefill 2048 --max-context 98304 \
   --vram-reserve-mib 576 --tokens-file q4/prompt.txt --max-new 64
+```
+
+### Quick Start: Inkling 2 Mini (`.strata` v1.1, Zero Prep Needed)
+
+```sh
+# Download Inkling-2-Mini-SQ-10.strata (9.75 GiB) + tokenizer.json
+hf download strata-engine/Inkling-2-Mini-Strata \
+  Inkling-2-Mini-SQ-10.strata tokenizer.json --local-dir models/inkling
+
+# Verify on GPU and benchmark
+./run-strata-inkling.sh --selfcheck --native models/inkling/Inkling-2-Mini-SQ-10.strata --gpu 0 --kv fp8
+./run-strata-inkling.sh --bench --native models/inkling/Inkling-2-Mini-SQ-10.strata --gpu 0 --kv fp8 \
+  --draft off --vram-experts-gb 2.4 --ram-experts-gb 7.0 --prompt-len 1024 --gen 256
 ```
 
 For OpenAI / Anthropic server mode (`terminal/serve/server.py`) with tool calling and elastic CPU vision (`./run-strata-vision.sh`), see [docs/SERVE.md](docs/SERVE.md).

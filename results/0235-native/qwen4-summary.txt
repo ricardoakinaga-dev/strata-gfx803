@@ -1,0 +1,12 @@
+RESULT label=det64_32k rc=0 peak_v=7555 pcie=8.0 slots=2798 dec=23.84 pf=7.92 tpr=2.78 rings=39.728 pool=28.154 gbs=6.8 adapt=27.288
+RESULT label=pel32k_def rc=0 peak_v=7556 pcie=7.9 slots=2798 dec=31.53 pf=25.89 tpr=3.13 rings=48.625 pool=25.839 gbs=7.0 adapt=12.224
+RESULT label=pel32k_scost rc=0 peak_v=7556 pcie=7.9 slots=2798 dec=29.61 pf=12.24 tpr=2.64 rings=41.913 pool=23.835 gbs=7.2 adapt=12.232
+RESULT label=prose1k_98k rc=0 peak_v=7559 pcie=7.9 slots=2119 dec=20.78 pf=56.90 tpr=1.72 rings=36.734 pool=22.688 gbs=7.1 adapt=12.592
+RESULT label=code1k_98k rc=0 peak_v=7559 pcie=7.9 slots=2119 dec=16.87 pf=113.95 tpr=3.95 rings=47.443 pool=59.939 gbs=6.9 adapt=19.160
+RESULT label=code8k_98k rc=0 peak_v=7559 pcie=8.0 slots=2119 dec=20.15 pf=173.24 tpr=2.75 rings=41.401 pool=47.264 gbs=7.0 adapt=17.496
+RESULT label=det64_256k_kv rc=0 peak_v=7555 pcie=8.0 slots=2624 dec=6.45 pf=0.29 tpr=2.78 rings=142.639 pool=236.147 gbs=6.0 adapt=28.991
+=== PARITY CHECK det64 vs det32-sync ===
+PARITY det64_32k vs det32-sync: EXACT_64_OF_64
+=== PARITY CHECK det64_256k_kv vs det32-sync ===
+PARITY det64_256k_kv vs det32-sync: EXACT_64_OF_64
+VERIFY_0235_DONE

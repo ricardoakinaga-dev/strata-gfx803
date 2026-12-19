@@ -1,0 +1,8 @@
+[ink-hip] dispatch guard: max_prefill_chunk 2048 (cu_count 36 as HIP reports it)
+[kv] hip: K/V cache fp8 (--kv given)
+[ink-hip] SWA KV ring 1536 positions (window 1024, forward_batch span cap 512)
+[ink-hip] expert arena budget 4.11 GiB -> 1.81 GiB: only 3.62 GiB of the card is free now (other programs hold the rest)
+[ink-hip] expert codec classes over 24 layers: gate_up S_K 0 / SF4 0 / MX8 0 / other (GGUF or mixed) 24; down S_K 0 / SF4 0 / MX8 0 / other 24
+[ink-hip] Capped max_prefill_chunk=512 (post-load free=1796 MiB) to avoid batch scratch VRAM spike
+[ink-hip] elastic K/V: the 8 global pools reserve 2.00 GiB of address space and map 2 MiB chunks as the context grows (free floor 256 MiB)
+[bench] backend=hip format=strata parallel=1 gpus=1 kv=fp8 prompt=1024 gen=256 | prefill=31.7 ppts (32.27s) | decode=4.1 tps agg (4.1 tps/slot, 62.86s)

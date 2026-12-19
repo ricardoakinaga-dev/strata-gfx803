@@ -2,7 +2,7 @@
 
 Run [Strata](https://github.com/Niko1221/Strata), the hot-expert MoE inference engine, on an **AMD Radeon RX 580 8 GB**:
 a card that Ubuntu's ROCm 7.1 refuses and that Strata does not list. Live-verified with **Qwen 4 35B-A3B** and
-**Inkling 2 Mini**, plus experimental `gfx803` binaries for **Qwen 3.6 35B-A3B** and **Qwen 3.8 Flash-Next 80B-A3B**.
+**Inkling 2 Mini**, plus experimental `gfx803` binaries for **Qwen 3.6 35B-A3B** and **Qwen 3.8 Flash-Next**.
 
 Everything here was measured on one machine: Intel Core i5-6600 (4 cores), 16 GB DDR4-2133 (15.06 GiB usable RAM),
 Sapphire Nitro+ RX 580 8 GB (GDDR5, PCIe 3.0 x16), Ubuntu 26.04, headless. Write-up:
@@ -22,7 +22,7 @@ One unified patch (`patches/strata-v0.2.35-gfx803.patch`, 13 files, +67 / -12 li
 | `./run-strata.sh` | `strata 0.1.85` (`q4_lite` + `qwen35moe`) | **Qwen 4 35B-A3B** (`.strata` + GGUF) | **Live-verified:** **31.53 tok/s** on 4,096-tok pelican (`32K`), **20.78 tok/s** `prose1k` (`98K`), **64/64 exact parity** at 32K and 256K (`--kv-resident 20480`, 2,624 VRAM slots) |
 | `./run-strata-inkling.sh` | `strata-inkling 0.1.83` | **Inkling 2 Mini** (`.strata` v1.1 + GGUF) | **Live-verified:** `ink_hip_test` OVERALL PASS, 16/16 GGUF codec types PASS, `--selfcheck` PASS, **`Inkling-2-Mini-SQ-10.strata` 32/32 exact token match vs CPU** (`5.88 tok/s` GPU vs `3.10 tok/s` CPU, no drafter) |
 | `./run-strata-q36.sh` | `strata-q36 0.1.85` | **Qwen 3.6 35B-A3B** (`qwen35moe`) | **Experimental (compile-verified):** enabled via `cublasGemmStridedBatchedEx` shim + wave64 logical-warp shuffles (also linked into `strata`) |
-| `./run-strata-flash-next.sh` | `strata-flash-next 0.1.85` | **Qwen 3.8 Flash-Next 80B-A3B** (`flash_next`) | **Experimental (compile-verified):** same verified wave64 engine for RX 580 + 48-64 GB RAM hosts |
+| `./run-strata-flash-next.sh` | `strata-flash-next 0.1.85` | **Qwen 3.8 Flash-Next** (`flash_next`) | **Experimental (compile-verified):** same verified wave64 engine for RX 580 + 64 GB+ RAM hosts |
 | `./run-strata-vision.sh` | `strata-vision` | Elastic CPU picture reader (`mmproj`) | **Live-verified** (byte-identical between `0.2.32` and `0.2.35`) |
 
 - **Qwen 4 35B-A3B highlights (`results/0235-native/SUMMARY.md`):** `pel32k` 4,096-token stress run climbed from `30.68 tok/s` (`v0.2.32`) to **`31.53 tok/s`** (`v0.2.35`), and 98K-context `prose1k` jumped from `13.23 tok/s` to **`20.78 tok/s`** at 0 disk reads. Streamed 256K context (`--max-context 262144 --kv-resident 20480`) loaded cleanly with `2,624` VRAM expert slots and **64/64 exact token parity** (swap-bound to `6.45 tok/s` on 16 GB RAM; full speed requires 32 GB+ RAM).
@@ -52,7 +52,7 @@ You do not need Docker, a system ROCm install, or Ubuntu 26.04. Release `v0.3.0`
 | OS | **Linux x86_64 only (no Windows)**; verified on Ubuntu 26.04 and openSUSE Tumbleweed (kernel 7.3.8), and portable across Ubuntu 22.04+, Mint, Debian 12+, Fedora, Arch (bundles its own `ld-linux` + glibc/libstdc++) |
 | GPU | **Tested on RX 580 8 GB (1x) and RX 590 8 GB (2x, `--layer-split auto`).** Other 8 GB Polaris cards share `gfx803`; **4 GB cards are untested and likely too small.** |
 | Kernel & Driver | Stock Linux `amdgpu` + `kfd` drivers (`/dev/kfd` and `/dev/dri/renderD128` accessible; user in `render` and `video` groups). **No Docker and no system ROCm install needed.** |
-| System RAM | 16 GB minimum (for Qwen 4 35B / Inkling 2 Mini); 32 GB+ recommended (48-64 GB for Flash-Next 80B) |
+| System RAM | 16 GB minimum (for Qwen 4 35B / Inkling 2 Mini); 32 GB+ recommended (64 GB+ for Flash-Next) |
 | Prep & Server Tools | `git`, `python3` (`python3-regex`, `python3-pil`, `huggingface-hub` for download) |
 
 ### Extract to First Answer (5-Minute Quick Start: Qwen 4 35B-A3B)

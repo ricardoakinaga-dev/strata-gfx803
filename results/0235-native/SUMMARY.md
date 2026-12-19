@@ -10,7 +10,7 @@
 1. Rebased all `gfx803` compat hunks (`hip.cmake`, `strata_geometry.cmake`, `pinned.hpp`, `strata_hip.h`, `pinned.cu`, `session.cpp`, `verify.cpp` `#8332` `STRATA_VERIFY_HGL=1`, `gemm.cu`, `kernels.cu`, `generate.cpp`) cleanly onto `v0.2.35`.
 2. **Enabled Inkling 2 Mini (`strata-inkling`) on `gfx803`:** added a 4-line `#if defined(__gfx803__)` scalar FP16 fallback in `engine/src/inkling2/hip/ink_hip_common.hip.h` for `fdot2_f32` (Polaris lacks `v_dot2_f32_f16`; WMMA and SDOT4 were already guarded off and reductions already pass explicit width 32 to `__shfl_xor`).
 3. **Enabled Qwen 3.6 35B-A3B (`strata-q36` and `STRATA_HAVE_QWEN35=1` inside `strata`):** mapped `cublasGemmStridedBatchedEx` to `hipblasGemmStridedBatchedEx` in `engine/include/strata/platform/hip_compat/cublas_v2.h` and lifted the `NOT STRATA_HIP_GFX906` gate in `engine/cmake/strata_gpu_engine.cmake`.
-4. **Built Qwen 3.8 Flash-Next 80B-A3B (`strata-flash-next`):** compiled the same wave64 `v0.2.35` engine with `-DSTRATA_GEOMETRY=flash_next` for Polaris hosts with 48-64 GB RAM.
+4. **Built Qwen 3.8 Flash-Next (`strata-flash-next`):** compiled the same wave64 `v0.2.35` engine with `-DSTRATA_GEOMETRY=flash_next` for Polaris hosts with 64 GB+ RAM.
 
 ## Verification results
 
@@ -39,7 +39,7 @@
 ### 3. Experimental / compile-verified binaries included
 
 - **`strata-q36` (`0.1.85`)**: Qwen 3.6 35B-A3B standalone (and compiled into `strata`: `./run-strata.sh --families` reports `qwen4exp qwen35moe`). Compiles cleanly and launches hermetically; not yet runtime-tested on a Qwen 3.6 GGUF.
-- **`strata-flash-next` (`0.1.85`)**: Qwen 3.8 Flash-Next 80B-A3B (`-DSTRATA_GEOMETRY=flash_next`). Uses the same verified wave64 engine; requires 48-64 GB system RAM and is untested on this 16 GB desktop.
+- **`strata-flash-next` (`0.1.85`)**: Qwen 3.8 Flash-Next (`-DSTRATA_GEOMETRY=flash_next`). Uses the same verified wave64 engine; requires 64 GB+ system RAM and is untested on this 16 GB desktop.
 
 ### 4. Hermetic launcher verification (`--inhibit-cache`)
 

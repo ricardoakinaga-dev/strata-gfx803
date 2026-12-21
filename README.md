@@ -1,17 +1,48 @@
-# strata-gfx803: Multi-Model Strata on AMD Polaris (RX 470 / 480 / 570 / 580 / 590)
+# strata-gfx803: Multi-Model Strata + Official Web UI on AMD Polaris (RX 470 / 480 / 570 / 580 / 590)
 
-Run [Strata](https://github.com/Niko1221/Strata), the hot-expert MoE inference engine, on an **AMD Radeon RX 580 8 GB**:
+Run [Strata](https://github.com/Niko1221/Strata), the hot-expert MoE inference engine **and its official `0.2.36` web UI**, on an **AMD Radeon RX 580 8 GB**:
 a card that Ubuntu's ROCm 7.1 refuses and that Strata does not list. Live-verified with **Qwen 4 35B-A3B** and
 **Inkling 2 Mini**, plus experimental `gfx803` binaries for **Qwen 3.6 35B-A3B** and **Qwen 3.8 Flash-Next**.
 
 Everything here was measured on one machine: Intel Core i5-6600 (4 cores), 16 GB DDR4-2133 (15.06 GiB usable RAM),
-Sapphire Nitro+ RX 580 8 GB (GDDR5, PCIe 3.0 x16), Ubuntu 26.04, headless. Write-up:
+Sapphire Nitro+ RX 580 8 GB (GDDR5, PCIe 3.0 x16), Ubuntu 26.04. Write-up:
+[Strata on RX 580](https://vramcalculator.com/strata-on-rx-580/) and
 [Qwen 4 35B on RX 580](https://vramcalculator.com/qwen-4-35b-rx-580-8gb/).
 
-All figures below are medians of 3 fresh starts on the current patch (unless marked as single runs), 256 new tokens,
-`--kv int8 --prefill 4096`, `STRATA_ARENA_PIN_GIB=none`. Raw logs: `results/0235-native/` (v0.2.35 multi-model),
-`results/0232-native/` (v0.2.32 native + `#8332` `HostGraphLaunch`), `results/0230-native/` (v0.2.30 native),
-`results/gsq-rco-iq3s/` (v0.2.29) and `results/v2-bench/` (v0.2.28).
+All CLI benchmark figures below are medians of 3 fresh starts on the current patch (unless marked as single runs), 256 new tokens,
+`--kv int8 --prefill 4096`, `STRATA_ARENA_PIN_GIB=none`. Raw logs: `results/0236-ui/` (v0.4.0 official web UI),
+`results/0235-native/` (v0.2.35 multi-model), `results/0232-native/` (v0.2.32 native + `#8332` `HostGraphLaunch`),
+`results/0230-native/` (v0.2.30 native), `results/gsq-rco-iq3s/` (v0.2.29) and `results/v2-bench/` (v0.2.28).
+
+## What is new in `v0.4.0`: Official Strata `0.2.36` Web UI + Control `0.1.87` for AMD Polaris
+
+No terminal commands, no Docker, no system ROCm, and no host Node.js or Python install required. Release `v0.4.0` ports Strata's own official browser-hosted React UI (`App 0.2.36` + `Control 0.1.87`, `patches/strata-v0.2.36-gfx803-ui.patch`, 10 files) on top of our verified `v0.2.35` Polaris `gfx803` engines (upstream `v0.2.36` had zero engine changes for `Qwen4`, `Inkling-2-Mini`, `Qwen3.6`, and `Flash-Next`).
+
+![Strata 0.2.36 Monitor showing AMD Radeon RX 580 8 GB running Qwen 4 35B-A3B at 27.7 tok/s](results/0236-ui/ui-monitor-rx580.png)
+
+![Strata 0.2.36 Chat UI streaming Qwen 4 35B-A3B GSQ-RCO-IQ3_S on RX 580 8 GB](results/0236-ui/ui-chat-rx580.png)
+
+### 3-Command Quick Start (Official Strata Web UI, Zero Dependencies)
+
+```sh
+# 1. Download and extract the all-in-one 288 MB Linux bundle (UI + Control + Node + ROCm 10.1 + 4 Polaris engines)
+curl -LO https://github.com/vramcalculator/strata-gfx803/releases/download/v0.4.0/strata-v0.2.36-gfx803-linux-x86_64.tar.gz
+tar -xzf strata-v0.2.36-gfx803-linux-x86_64.tar.gz
+cd strata-v0.2.36-gfx803
+
+# 2. Launch the official Strata 0.2.36 web UI (opens http://127.0.0.1:8791/ automatically)
+./start-strata-ui.sh
+```
+
+Already downloaded `v0.3.0` (`runtime/`)? Grab the **139 MB** UI-only add-on (`strata-v0.2.36-gfx803-ui-addon-linux-x86_64.tar.gz`) and extract it beside your existing `runtime/` folder.
+
+- **Headless / LAN access (recommended on 16 GB RAM PCs):** running a local browser and desktop compositor on the same 8 GB / 16 GB box eats ~2 to 4 GB RAM + VRAM. Start headless with `STRATA_BIND=0.0.0.0 STRATA_NO_BROWSER=1 ./start-strata-ui.sh` and open `http://<pc-ip>:8791/` from another device on your LAN (or lower Qwen 4 context from `128K` to `32K` in the UI's model settings when running locally on 16 GB RAM).
+- **Verified live on RX 580 8 GB + i5-6600 + 16 GB RAM (`results/0236-ui/SUMMARY.md`):**
+  - **Hermetic `env -i` boot:** zero host Node/Python/ROCm libraries needed; detects `AMD Radeon RX 470 / 480 / 570 / 580 / 590 (Polaris, gfx803)` natively (`usable: true`, `backend: hip`) with all 3 Control engine slots (`strata-engine 0.1.85`, `strata-q4-lite 0.1.85`, `strata-inkling 0.1.83`) sharing one `runtime/` folder.
+  - **Qwen 4 35B-A3B `GSQ-RCO-IQ3_S` (`32K`, `blk.40` MTP, `--resident-experts`):** **27.7 tok/s average decode** across a 749-token coding reply (peaking at **36.6 tok/s** mid-stream), `7.5 / 8 GB` VRAM (`2,765` cached experts), `13.4 / 15 GB` system RAM, **0 SSD reads**.
+  - **Inkling 2 Mini `SQ-10`:** auto-detects `.strata` on disk, loads in `18 s` (`6.31 GB` VRAM, zero SSD paging), chats cleanly in the UI.
+  - **Live `amdgpu` hardware Monitor:** real RX 580 VRAM, GPU load, temp, wattage, clock, fan, and PCIe Gen 3 x16 telemetry.
+  - **Safety guards included:** unported wave32 models (`Mistral 5 NemoChonk`, `Hy4-Flash`, `Ling-3.2-Air`) are cleanly gated as unavailable on `gfx803`; upstream `strata update` is guarded so it cannot overwrite the Polaris Control/engine patches; includes an atomic `.tmp` rename fix in `control/tools/qwen4_split_gguf.py` so cancelling mid-split never corrupts retries.
 
 ## What is new in Strata `v0.2.35` (Multi-Model `gfx803` Release `v0.3.0`)
 

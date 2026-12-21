@@ -1,8 +1,8 @@
 # strata-gfx803: Multi-Model Strata + Official Web UI on AMD Polaris (RX 470 / 480 / 570 / 580 / 590)
 
 Run [Strata](https://github.com/Niko1221/Strata), the hot-expert MoE inference engine **and its official `0.2.36` web UI**, on an **AMD Radeon RX 580 8 GB**:
-a card that Ubuntu's ROCm 7.1 refuses and that Strata does not list. Live-verified with **Qwen 4 35B-A3B** and
-**Inkling 2 Mini**, plus experimental `gfx803` binaries for **Qwen 3.6 35B-A3B** and **Qwen 3.8 Flash-Next**.
+a card that Ubuntu's ROCm 7.1 refuses and that Strata does not list. Live-verified with **Qwen 4 35B-A3B**,
+**Inkling 2 Mini**, and **Qwen 3.8 Flash-Next** (community verified by `@lazyprogrammerio`), plus an experimental `gfx803` binary for **Qwen 3.6 35B-A3B**.
 
 Everything here was measured on one machine: Intel Core i5-6600 (4 cores), 16 GB DDR4-2133 (15.06 GiB usable RAM),
 Sapphire Nitro+ RX 580 8 GB (GDDR5, PCIe 3.0 x16), Ubuntu 26.04. Write-up:
@@ -53,7 +53,7 @@ One unified patch (`patches/strata-v0.2.35-gfx803.patch`, 13 files, +67 / -12 li
 | `./run-strata.sh` | `strata 0.1.85` (`q4_lite` + `qwen35moe`) | **Qwen 4 35B-A3B** (`.strata` + GGUF) | **Live-verified:** **31.53 tok/s** on 4,096-tok pelican (`32K`), **20.78 tok/s** `prose1k` (`98K`), **64/64 exact parity** at 32K and 256K (`--kv-resident 20480`, 2,624 VRAM slots) |
 | `./run-strata-inkling.sh` | `strata-inkling 0.1.83` | **Inkling 2 Mini** (`.strata` v1.1 + GGUF) | **Live-verified:** `ink_hip_test` OVERALL PASS, 16/16 GGUF codec types PASS, `--selfcheck` PASS, **`Inkling-2-Mini-SQ-10.strata` 32/32 exact token match vs CPU** (`5.88 tok/s` GPU vs `3.10 tok/s` CPU, no drafter) |
 | `./run-strata-q36.sh` | `strata-q36 0.1.85` | **Qwen 3.6 35B-A3B** (`qwen35moe`) | **Experimental (compile-verified):** enabled via `cublasGemmStridedBatchedEx` shim + wave64 logical-warp shuffles (also linked into `strata`) |
-| `./run-strata-flash-next.sh` | `strata-flash-next 0.1.85` | **Qwen 3.8 Flash-Next** (`flash_next`) | **Experimental (compile-verified):** same verified wave64 engine for RX 580 + 64 GB+ RAM hosts |
+| `./run-strata-flash-next.sh` | `strata-flash-next 0.1.85` | **Qwen 3.8 Flash-Next** (`flash_next`) | **Live-verified (community, [@lazyprogrammerio](https://github.com/Niko1221/Strata/issues/8332)):** `IQ3_XXS` on RX 580 8 GB + 64 GB DDR5 at **100 tok/s prefill, 17 tok/s decode, 44 GB RAM used** |
 | `./run-strata-vision.sh` | `strata-vision` | Elastic CPU picture reader (`mmproj`) | **Live-verified** (byte-identical between `0.2.32` and `0.2.35`) |
 
 - **Qwen 4 35B-A3B highlights (`results/0235-native/SUMMARY.md`):** `pel32k` 4,096-token stress run climbed from `30.68 tok/s` (`v0.2.32`) to **`31.53 tok/s`** (`v0.2.35`), and 98K-context `prose1k` jumped from `13.23 tok/s` to **`20.78 tok/s`** at 0 disk reads. Streamed 256K context (`--max-context 262144 --kv-resident 20480`) loaded cleanly with `2,624` VRAM expert slots and **64/64 exact token parity** (swap-bound to `6.45 tok/s` on 16 GB RAM; full speed requires 32 GB+ RAM).
@@ -350,6 +350,7 @@ context. Configs, stability rules (free VRAM floor and watchdog), commands and m
 - gfx803 ROCm runtime and rocBLAS patches: [Schaka/rocm-gfx803](https://github.com/Schaka/rocm-gfx803).
 - OpenAI server `usage()` fix, initial `docs/SERVE.md`, and independent RX 580 `v0.2.29` confirmation (`UD-IQ4_XS` + MTP at `31.5` engine / `26.9` wall tok/s): [@alexinthesky](https://github.com/alexinthesky) (PR #1).
 - Independent dual-Polaris (`2x RX 590 8 GB`) and openSUSE Tumbleweed confirmation on `v0.1.0` (`UD-Q4_K_XL` at `38.4` tok/s decode / `306` tok/s prefill with `--layer-split auto`): [@Tttp7k](https://x.com/Tttp7k/status/2132567501611602168).
+- Independent RX 580 8 GB + 64 GB DDR5 confirmation of **Qwen 3.8 Flash-Next `IQ3_XXS`** (`100 tok/s` prefill, `17 tok/s` decode, `44 GB` RAM) and 172K-context Qwen 4 + vision runs on `Niko1221/Strata#8332`: [@lazyprogrammerio](https://github.com/lazyprogrammerio).
 - Model files: [ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) and [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF).
 - Earlier attempt: minkiboo's draft [PR #2765](https://github.com/Niko1221/Strata/pull/2765) ran Strata's Qwen 3.6
   engine on an RX 580 in October 2026 (2K context; streamed expert batches hit GPU memory faults).

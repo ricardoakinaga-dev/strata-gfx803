@@ -1,0 +1,7 @@
+[Unit]
+Description=Encaminha 127.0.0.1:8080 ao container do Strata (rede sem internet)
+Requires=strata-rx580-proxy.socket
+After=strata-rx580-proxy.socket
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd 172.30.80.2:8080

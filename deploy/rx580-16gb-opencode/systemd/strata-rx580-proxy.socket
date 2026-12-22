@@ -1,0 +1,8 @@
+[Unit]
+Description=127.0.0.1:8080 para o Strata da RX 580
+
+[Socket]
+ListenStream=127.0.0.1:8080
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=Strata (port gfx803) + Qwen4-35B-A3B Compact na RX 580
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart=%h/strata-gfx803/deploy/rx580-16gb-opencode/run.sh
+ExecStop=/usr/bin/docker stop -t 30 strata-rx580
+Restart=on-failure
+RestartSec=15s
+TimeoutStopSec=60s
+
+[Install]
+WantedBy=default.target

@@ -1,5 +1,7 @@
 # strata-gfx803: Multi-Model Strata + Official Web UI on AMD Polaris (RX 470 / 480 / 570 / 580 / 590)
 
+> **Neste fork:** configuração testada para RX 580 16 GB + Qwen4-35B-A3B + OpenCode em [`deploy/rx580-16gb-opencode`](deploy/rx580-16gb-opencode/README.md).
+
 Run [Strata](https://github.com/Niko1221/Strata), the hot-expert MoE inference engine **and its official `0.2.37` web UI**, on an **AMD Radeon RX 580 8 GB**:
 a card that Ubuntu's ROCm 7.1 refuses and that Strata does not list. Live-verified with **Qwen 4 35B-A3B**,
 **Inkling 2 Mini**, and **Qwen 3.8 Flash-Next** (community verified by `@lazyprogrammerio`), plus an experimental `gfx803` binary for **Qwen 3.6 35B-A3B**.

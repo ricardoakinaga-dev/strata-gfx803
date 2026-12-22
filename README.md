@@ -1,6 +1,6 @@
 # strata-gfx803: Multi-Model Strata + Official Web UI on AMD Polaris (RX 470 / 480 / 570 / 580 / 590)
 
-Run [Strata](https://github.com/Niko1221/Strata), the hot-expert MoE inference engine **and its official `0.2.36` web UI**, on an **AMD Radeon RX 580 8 GB**:
+Run [Strata](https://github.com/Niko1221/Strata), the hot-expert MoE inference engine **and its official `0.2.37` web UI**, on an **AMD Radeon RX 580 8 GB**:
 a card that Ubuntu's ROCm 7.1 refuses and that Strata does not list. Live-verified with **Qwen 4 35B-A3B**,
 **Inkling 2 Mini**, and **Qwen 3.8 Flash-Next** (community verified by `@lazyprogrammerio`), plus an experimental `gfx803` binary for **Qwen 3.6 35B-A3B**.
 
@@ -10,9 +10,43 @@ Sapphire Nitro+ RX 580 8 GB (GDDR5, PCIe 3.0 x16), Ubuntu 26.04. Write-up:
 [Qwen 4 35B on RX 580](https://vramcalculator.com/qwen-4-35b-rx-580-8gb/).
 
 All CLI benchmark figures below are medians of 3 fresh starts on the current patch (unless marked as single runs), 256 new tokens,
-`--kv int8 --prefill 4096`, `STRATA_ARENA_PIN_GIB=none`. Raw logs: `results/0236-ui/` (v0.4.0 official web UI),
-`results/0235-native/` (v0.2.35 multi-model), `results/0232-native/` (v0.2.32 native + `#8332` `HostGraphLaunch`),
+`--kv int8 --prefill 4096`, `STRATA_ARENA_PIN_GIB=none`. Raw logs: `results/0237-native/` (v0.5.0 Strata 0.2.37 + UI),
+`results/0236-ui/` (v0.4.0 official web UI), `results/0235-native/` (v0.2.35 multi-model),
+`results/0232-native/` (v0.2.32 native + `#8332` `HostGraphLaunch`),
 `results/0230-native/` (v0.2.30 native), `results/gsq-rco-iq3s/` (v0.2.29) and `results/v2-bench/` (v0.2.28).
+
+## What is new in `v0.5.0`: Strata `v0.2.37` (`strata 0.1.89` + Control `0.1.89` + Official Web UI)
+
+Release `v0.5.0` rebases `strata-gfx803` onto **Strata `v0.2.37`** (Qwen 4 engine `0.1.89`, `strata-q36 0.1.89`, Control `0.1.89`, App `0.2.37`; `strata-inkling 0.1.83`, `strata-flash-next 0.1.85`, and `strata-vision` had zero upstream code changes in 0.2.37). Upstream absorbed 4 of our 12 engine patch files (`session.cpp`, `verify.cpp` deferred-GDN hunk, `prefill/gemm.cu`, `prefill/kernels.cu`) plus 3 P2P macros in `strata_hip.h`; `patches/strata-v0.2.37-gfx803.patch` shrinks to 10 files (adding one missing `STRATA_HIP_GFX906` guard around CUDA-only `ad102_qsa_gate_quantize` in `verify.cpp`).
+
+### Apples-to-apples RX 580 8 GB speedup: `v0.2.37` (`0.1.89`) vs `v0.2.35` (`0.1.85`)
+
+Same machine, same `GSQ-RCO-IQ3_S` + `blk.40` MTP pack, same CLI flags, **0 SSD reads during decode**, **64/64 exact token parity** at both 32K and 256K (`results/0237-native/SUMMARY.md`):
+
+| Benchmark | Context | `v0.2.35` Slots | `v0.2.37` Slots | `v0.2.35` Decode | `v0.2.37` Decode | `v0.2.35` Prefill | `v0.2.37` Prefill |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `pel32k_def` (4,096 tok) | 32K | 2,798 | **2,982 (+184)** | 31.53 tok/s | **34.26 tok/s (+8.7%)** | 25.89 | 8.43 (short) |
+| `prose1k_98k` (256 tok) | 98K | 2,119 | **3,039 (+920)** | 20.78 tok/s | 16.92 tok/s | 56.90 tok/s | **164.49 tok/s (2.89x)** |
+| `code1k_98k` (256 tok) | 98K | 2,119 | **3,039 (+920)** | 16.87 tok/s | **26.39 tok/s (+56.4%)** | 113.95 tok/s | **168.93 tok/s (+48.2%)** |
+| `code8k_98k` (256 tok) | 98K | 2,119 | **3,039 (+920)** | 20.15 tok/s | **22.74 tok/s (+12.9%)** | 173.24 tok/s | **227.24 tok/s (+31.2%)** |
+| `det64_256k_kv` (`--kv-resident 20480`) | 256K | 2,624 | **2,807 (+183)** | 6.45 tok/s | **6.87 tok/s (+6.5%)** | 0.29 | 1.42 |
+
+- **Universal Auto KV-Spill** (`--kv-resident 16384 of 98304`) freed 0.80 GiB VRAM at 98K context (+920 expert slots), driving **+56.4% decode on `code1k_98k`** and **+12.9% on `code8k_98k`**.
+- **Auto layer-major `pp-pool` prefill** lifted 8K prompt reading from **173.24 to 227.24 tok/s (+31.2%)** and 1K prompt reading up to **2.89x**.
+- **2-Hour Real-World OpenCode + Inkscape Agent Endurance Proof (`results/0237-native/SUMMARY.md`):** served `strata 0.1.89` (`GSQ-RCO-IQ3_S`, 96K context, Elastic CPU Vision) from the RX 580 8 GB + i5-6600 + 16 GB RAM box to an autonomous OpenCode session driving Inkscape 1.4.3: **117 consecutive turns, 180,422 tokens generated, 30.2 tok/s median decode (37.1 tok/s peak), 64,483 peak prompt tokens, 88.6% median GPU cache hit rate, 32 PNG previews visually inspected on CPU (`0` VRAM cost), 0 crashes / 0 OOMs**, producing 17 outline-converted SVGs and 13 PNG exports with passing automated XML/bounds/contrast QA.
+
+- **Note on upstream Strata `v0.2.38`:** `v0.2.38` made zero changes to Qwen 4, Qwen 3.6, Inkling, Flash-Next, or Vision (it only added `strata-glimmer` for dense 30B Muse-Glimmer 1.5, which is Wave32-only and spills ~45 to 50% of its dense FFN to CPU on 8 GB VRAM). Release `v0.5.0` is already current on every engine Polaris `gfx803` can run.
+- **3-Command Quick Start (Official Strata 0.2.37 Web UI, Zero Dependencies):**
+
+```sh
+# 1. Download and extract the all-in-one 297 MB Linux bundle (UI + Control 0.1.89 + Node + ROCm 10.1 + Polaris engines)
+curl -LO https://github.com/vramcalculator/strata-gfx803/releases/download/v0.5.0/strata-v0.2.37-gfx803-linux-x86_64.tar.gz
+tar -xzf strata-v0.2.37-gfx803-linux-x86_64.tar.gz
+cd strata-v0.2.37-gfx803
+
+# 2. Launch the official Strata 0.2.37 web UI (opens http://127.0.0.1:8791/ automatically)
+./start-strata-ui.sh
+```
 
 ## What is new in `v0.4.0`: Official Strata `0.2.36` Web UI + Control `0.1.87` for AMD Polaris
 

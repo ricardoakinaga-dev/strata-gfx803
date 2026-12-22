@@ -1,10 +1,10 @@
 #!/bin/sh
-# Strata v0.2.35 (or STRATA_TAG=v0.2.32 / v0.2.30) + the multi-model gfx803 patch, built inside the rocBLAS image from step 1.
-# Optional env: STRATA_TAG (default v0.2.35), WORK (default $PWD/work), MODELS (default $WORK/models),
+# Strata v0.2.37 (or STRATA_TAG=v0.2.35 / v0.2.32 / v0.2.30) + the multi-model gfx803 patch, built inside the rocBLAS image from step 1.
+# Optional env: STRATA_TAG (default v0.2.37), WORK (default $PWD/work), MODELS (default $WORK/models),
 # IMAGE, CONTAINER (default strata803), DOCKER (default docker), JOBS (default 3).
 set -eu
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-STRATA_TAG=${STRATA_TAG:-v0.2.35}
+STRATA_TAG=${STRATA_TAG:-v0.2.37}
 DOCKER=${DOCKER:-docker}
 CONTAINER=${CONTAINER:-strata803}
 JOBS=${JOBS:-3}
@@ -22,7 +22,8 @@ cd strata
 case "$STRATA_TAG" in
   v0.2.30|v0.2.31) PATCH="$REPO/patches/strata-v0.2.30-gfx803.patch" ;;
   v0.2.32) PATCH="$REPO/patches/strata-v0.2.32-gfx803.patch" ;;
-  *) PATCH="$REPO/patches/strata-v0.2.35-gfx803.patch" ;;
+  v0.2.35|v0.2.36) PATCH="$REPO/patches/strata-v0.2.35-gfx803.patch" ;;
+  *) PATCH="$REPO/patches/strata-v0.2.37-gfx803.patch" ;;
 esac
 # Apply the combined gfx803 + HostGraphLaunch (#8332) + usage() patch.
 if git apply --check "$PATCH" 2>/dev/null; then

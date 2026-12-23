@@ -35,6 +35,25 @@ Same machine, same `GSQ-RCO-IQ3_S` + `blk.40` MTP pack, same CLI flags, **0 SSD 
 - **Auto layer-major `pp-pool` prefill** lifted 8K prompt reading from **173.24 to 227.24 tok/s (+31.2%)** and 1K prompt reading up to **2.89x**.
 - **2-Hour Real-World OpenCode + Inkscape Agent Endurance Proof (`results/0237-native/SUMMARY.md`):** served `strata 0.1.89` (`GSQ-RCO-IQ3_S`, 96K context, Elastic CPU Vision) from the RX 580 8 GB + i5-6600 + 16 GB RAM box to an autonomous OpenCode session driving Inkscape 1.4.3: **117 consecutive turns, 180,422 tokens generated, 30.2 tok/s median decode (37.1 tok/s peak), 64,483 peak prompt tokens, 88.6% median GPU cache hit rate, 32 PNG previews visually inspected on CPU (`0` VRAM cost), 0 crashes / 0 OOMs**, producing 17 outline-converted SVGs and 13 PNG exports with passing automated XML/bounds/contrast QA.
 
+### Community-Verified 512K Context Config (32 GB+ RAM, contributed by [`@lazyprogrammerio`](https://github.com/Niko1221/Strata/issues/8332))
+
+On systems with 32 GB+ RAM (headless RX 580 8 GB, ~22 GB RAM used at 512K), `@lazyprogrammerio` verified `v0.5.0` cleanly at **512K context** and sustained **31 tok/s decode** across a fully consumed **256K** context in OpenCode (with bursts up to 50 tok/s on boilerplate code and zero crashes):
+
+```json
+[
+  "--spec", "4",
+  "--spec-min-p", "0.5",
+  "--kv", "int8",
+  "--prefill", "4096",
+  "--max-context", "524288",
+  "--kv-resident", "20480",
+  "--vram-reserve-mib", "0",
+  "--conversation-cache-mib", "0"
+]
+```
+
+Notes: bump `--prefill` to `4096` to keep prefill throughput up at long context, and keep `--vram-reserve-mib 0` for headless cards only (use `576` if a desktop compositor shares the GPU).
+
 - **Note on upstream Strata `v0.2.38`:** `v0.2.38` made zero changes to Qwen 4, Qwen 3.6, Inkling, Flash-Next, or Vision (it only added `strata-glimmer` for dense 30B Muse-Glimmer 1.5, which is Wave32-only and spills ~45 to 50% of its dense FFN to CPU on 8 GB VRAM). Release `v0.5.0` is already current on every engine Polaris `gfx803` can run.
 - **3-Command Quick Start (Official Strata 0.2.37 Web UI, Zero Dependencies):**
 

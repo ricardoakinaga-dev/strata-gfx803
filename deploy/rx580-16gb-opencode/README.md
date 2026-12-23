@@ -4,28 +4,36 @@ Implantação do bundle `v0.5.0` (Strata 0.2.37, engine 0.1.89) numa RX 580 2048
 sem acesso à internet e o OpenCode como cliente. Não altera a engine nem os patches deste repositório.
 
 **Máquina:** Ryzen 7 5700G, 62 GB de RAM, Ubuntu 24.04, kernel 7.0, RX 580 2048SP 16 GB (`1002:6fdf`, PCIe 3.0 x16),
-OpenCode 2.6.4. Medido em 2026-12-22.
+OpenCode 2.6.4. Medido em 2026-12-22 e 2026-12-23. Todas as medições, inclusive os ajustes que não ajudaram, estão em
+[MEDICOES.md](MEDICOES.md).
 
 ## Resultados
 
-Mesmo prompt curto de código, 200 tokens, temperatura 0, contexto de 32K, uma rodada por configuração:
+Configuração atual (`config.json`): GSQ-RCO IQ3_S, contexto de 128K, MTP 4, busca de trechos repetidos e `STRATA_GR_SPLIT=1`.
 
-| Modelo | Reserva de VRAM | Geração |
-|---|---:|---:|
-| Compact (`.strata`), MTP 4 | 640 MiB | 11,2 tok/s |
-| Compact (`.strata`), MTP 4 | 1400 MiB | 11,2 tok/s |
-| **GSQ-RCO IQ3_S (GGUF), MTP 3** | 640 MiB | **34,2 tok/s** |
-| **GSQ-RCO IQ3_S (GGUF), MTP 3** (`config.json`) | 960 MiB | **30 a 34 tok/s** (3 rodadas) |
+| | Resultado |
+|---|---:|
+| Reescrever código | 54,6 tok/s |
+| Criar JavaScript | 45,0 tok/s |
+| Criar Python | 35,2 tok/s |
+| Texto corrido | 27,3 tok/s |
+| Leitura de prompt novo (7 a 22 mil tokens) | 194 a 195 tok/s |
+| Primeira mensagem no OpenCode (~7 mil tokens) | 41 s (uma medição) |
 
-- Prompt de ~11 mil tokens com o IQ3_S: 186 a 190 tok/s, cerca de 60 s (medido com reserva de 640 MiB).
-- OpenCode (ler, criar e executar um arquivo): 29 a 36 tok/s. A primeira mensagem leva cerca de 1 minuto, pelo tamanho do
-  prompt de sistema; nas seguintes o cache reduz a leitura para menos de 1 s.
-- Respostas muito curtas: cerca de 22 tok/s.
+As velocidades de geração são a média de 3 rodadas, com temperatura 0 e prompts curtos.
 
 ## Observações de configuração
 
+- **Contexto de 128K:** o OpenCode gasta de 7 a 11 mil tokens só com instruções, e com 32K compactava cedo demais. A engine
+  mantém 16K do contexto na VRAM e o K/V completo em 1,29 GiB de RAM (auto KV-spill). Para 32K, use `config.32k.json` e
+  reduza `limit` no OpenCode.
+- **`--spec 4 --lookup-max-t 8 --lookup-chain 2` e `STRATA_GR_SPLIT=1`:** ganho médio de 4 a 13% na geração sobre `--spec 3`.
+- **Corte as instruções do OpenCode:** ele também carrega as skills do Claude Code. Bloquear em `permissions` as que não
+  servem ao agente, mais as ferramentas de imagem e vídeo, baixou o prompt inicial de ~11 mil para ~7 mil tokens.
+  `opencode.example.json` traz a lista usada aqui; retire dela o que você usa.
+- **Reiniciar apaga o cache da conversa:** 93 mil tokens levam quase 10 minutos para serem relidos.
 - **Use GGUF, não `.strata`, nesta placa.** O Compact ficou 3x mais lento mesmo com 99 a 100% dos experts na GPU, clock no
-  máximo e ~55 °C. Pela leitura do código, o caminho `.strata` parece cair em kernels genéricos aqui; não foi feito profiling.
+  máximo e ~55 °C. Pela leitura do código, o caminho `.strata` parece cair em kernels genéricos; o Compact não foi perfilado.
 - **`--vram-reserve-mib 960`**: com 640 sobraram 500 MiB durante o uso, abaixo dos 512 MiB que a engine pede. Com 960 sobram
   cerca de 970 MiB ao carregar.
 - **`--resident-experts` com `STRATA_PIN_GUARD=0`**: os experts fora da VRAM (~2 GB) ficam na RAM, sem leitura de disco.
@@ -83,4 +91,5 @@ tail -f state/engine.log
 
 ## Ainda não testado
 
-Reboot da máquina, sessões de várias horas, contexto acima de 32K e visão.
+Reboot da máquina, sessões de várias horas e visão. Com a configuração atual, o maior prompt testado foi de 22 mil tokens; o
+de 93 mil foi testado com `--spec 3`, sem a busca de trechos e sem `STRATA_GR_SPLIT`.

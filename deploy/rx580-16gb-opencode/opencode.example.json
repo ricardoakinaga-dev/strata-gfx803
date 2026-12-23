@@ -58,9 +58,9 @@
             }
           ],
           "limit": {
-            "context": 32768,
-            "input": 28672,
-            "output": 4096
+            "context": 131072,
+            "input": 114688,
+            "output": 16384
           }
         }
       }
@@ -69,5 +69,92 @@
   "compaction": {
     "auto": true,
     "buffer": 13672
-  }
+  },
+  "permissions": [
+    {
+      "action": "skill",
+      "resource": "android-widget-builder",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "built-in-browser",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "chrome-browser",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "computer-use",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "deep-research",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "docs",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "docx",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "google-workspace",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "import-memory",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "iphone-widget-builder",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "morning",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "pdf",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "pptx",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "skill-creator",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "xlsx",
+      "effect": "deny"
+    },
+    {
+      "action": "generate_image",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "generate_video",
+      "resource": "*",
+      "effect": "deny"
+    }
+  ]
 }

@@ -21,7 +21,7 @@
     "--mtp-draft-vocab",
     "/opt/strata/runtime/data/draft_vocab_en.bin",
     "--spec",
-    "3",
+    "4",
     "--spec-min-p",
     "0.5",
     "--kv",
@@ -29,9 +29,13 @@
     "--prefill",
     "4096",
     "--max-context",
-    "32768",
+    "131072",
     "--vram-reserve-mib",
-    "960"
+    "960",
+    "--lookup-max-t",
+    "8",
+    "--lookup-chain",
+    "2"
   ],
   "cwd": "/opt/strata/control",
   "tokenizer": "/model/pack/tokenizer",
@@ -49,6 +53,7 @@
     "STRATA_RESIDENT_HEADROOM_GIB": "4",
     "STRATA_VERIFY_ASYNC_LAUNCH": "1",
     "STRATA_WATCHDOG_S": "180",
-    "STRATA_PREFILL_CPU_SHARE": "auto"
+    "STRATA_PREFILL_CPU_SHARE": "auto",
+    "STRATA_GR_SPLIT": "1"
   }
 }
